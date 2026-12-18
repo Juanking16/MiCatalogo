@@ -431,3 +431,25 @@ html[data-performance-tier="low"] .movie-open { transition:none; }
   .description { max-height:90px; overflow:auto; }
   .player-frame { max-height:48vh; }
 }
+
+
+/* Catálogos de descubrimiento */
+.discovery-catalog { display:flex; flex-direction:column; gap:30px; margin:26px 0 30px; }
+.discovery-loading,.discovery-error { padding:22px; border:1px solid var(--border); border-radius:12px; color:var(--muted-strong); background:#12101a; font-size:12px; }
+.discovery-error { border-color:rgba(255,135,135,.25); color:#e8b9c0; }
+.discovery-shelf .shelf-heading { align-items:flex-end; justify-content:space-between; }
+.shelf-title-wrap { display:flex; flex-direction:column; gap:5px; }
+.shelf-eyebrow { color:var(--purple-bright); font-size:9px; font-weight:850; letter-spacing:1.8px; }
+.shelf-title-wrap h3,.genre-section h3 { margin:0; color:#f5f0fb; font-size:19px; font-weight:850; letter-spacing:-.45px; }
+.genre-section { display:flex; flex-direction:column; gap:13px; padding:21px; border:1px solid var(--border); border-radius:15px; background:linear-gradient(120deg,rgba(114,64,165,.13),rgba(18,15,25,.9)); }
+.genre-chips { display:flex; flex-wrap:wrap; gap:9px; }
+.genre-chip { min-height:38px; padding:0 15px; border:1px solid rgba(184,138,255,.24); border-radius:999px; color:#d8cce8; background:#191421; font-size:11px; font-weight:750; }
+.genre-chip:hover,.genre-chip:focus-visible { border-color:#b88aff; color:white; background:#332044; }
+.discovery-catalog[hidden] { display:none; }
+@media (max-width:700px) {
+  .discovery-catalog { gap:24px; margin:20px 0 24px; }
+  .shelf-title-wrap h3,.genre-section h3 { font-size:16px; }
+  .genre-section { padding:16px; }
+  .genre-chip { min-height:36px; padding:0 12px; }
+}
+html[data-device-mode="tv"] .genre-chip { min-height:48px; padding:0 20px; font-size:13px; }
