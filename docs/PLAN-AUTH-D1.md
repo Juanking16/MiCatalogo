@@ -1,0 +1,142 @@
+# Plan técnico: autenticación y sincronización con Cloudflare D1
+
+Estado: propuesta de implementación; no desplegada.
+Rama de trabajo: `plan/cloudflare-auth-d1`.
+Alcance: una cuenta propietaria, PIN, aprobación manual de dispositivos y máximo de cinco dispositivos autorizados.
+
+## Decisiones confirmadas
+
+- Una sola cuenta personal propietaria; no habrá registro público.
+- Acceso inicial mediante PIN.
+- Cada dispositivo nuevo queda pendiente hasta que un dispositivo autorizado lo apruebe.
+- Máximo de cinco dispositivos autorizados simultáneamente.
+- El primer dispositivo se registra mediante bootstrap administrativo.
+- La recuperación o sustitución del PIN se realiza desde el entorno administrativo de Cloudflare; no habrá endpoint público de recuperación.
+- D1 será la fuente de verdad para cuenta, dispositivos, sesiones y datos sincronizados.
+- El almacenamiento local será caché temporal para tolerar desconexiones, nunca una confirmación de sincronización.
+- El Worker será el único punto de entrada a D1. No se expondrá D1 directamente al cliente.
+
+## Arquitectura objetivo
+
+Cliente (Android móvil / Android TV / PC) -> Cloudflare Worker -> D1.
+
+El Worker conservará los endpoints actuales de catálogo TMDB y añadirá módulos separados para autenticación, dispositivos, perfiles adaptativos y biblioteca. Los secretos de TMDB y de bootstrap permanecerán en secretos/configuración del Worker, nunca en el APK ni en el frontend.
+
+D1 almacenará metadatos y preferencias. No se propone almacenar películas, series ni vídeo en D1, KV o R2.
+
+## Modelo de datos inicial
+
+La migración `0001_auth_core.sql` crea:
+- `users`: identidad propietaria y estado.
+- `user_credentials`: hash y salt del PIN, parámetros del algoritmo.
+- `devices`: dispositivos pendientes, autorizados, rechazados o revocados.
+- `device_pairings`: solicitudes temporales de emparejamiento.
+- `sessions`: hashes de refresh tokens y familias de rotación.
+- `auth_attempts`: eventos mínimos para limitar intentos.
+
+La migración también añade índices y un trigger que impide superar cinco dispositivos autorizados, incluso ante solicitudes concurrentes. El trigger es una defensa de integridad; el flujo de aprobación deberá además comprobar el estado y efectuar las escrituras relacionadas en una operación D1 atómica.
+
+## Flujo de bootstrap
+
+1. El propietario crea la base D1 y aplica las migraciones.
+2. Configura un secreto de bootstrap de alta entropía en el entorno de Cloudflare.
+3. Ejecuta un procedimiento administrativo controlado para crear el único usuario propietario y registrar el primer dispositivo.
+4. El secreto de bootstrap se elimina o rota y el bootstrap queda deshabilitado.
+5. No se implementará un endpoint público de creación de propietario.
+
+El mecanismo concreto de bootstrap se implementará después de verificar el entorno Wrangler/D1 y las opciones administrativas disponibles. No se debe poner un PIN ni un secreto de bootstrap en el repositorio.
+
+## Flujo de emparejamiento
+
+1. Un dispositivo genera un identificador aleatorio estable de instalación; no se usa IMEI ni otro identificador de hardware.
+2. El cliente solicita emparejamiento y presenta el PIN por HTTPS.
+3. El Worker aplica límites de intentos y valida la credencial sin revelar si el PIN o la cuenta fueron incorrectos.
+4. Se crea un dispositivo pendiente y una solicitud con secreto temporal aleatorio. En D1 solo se almacena el hash del secreto.
+5. Un dispositivo propietario autenticado consulta solicitudes pendientes y aprueba o rechaza.
+6. La aprobación verifica el límite de cinco y cambia el estado dentro de una operación atómica.
+7. Solo después de la aprobación el dispositivo nuevo puede completar el intercambio y recibir tokens.
+
+El secreto temporal de consulta debe ser de un solo propósito, tener expiración corta y no aparecer en logs. Una solicitud expirada o consumida no puede reutilizarse.
+
+## Sesiones y tokens
+
+- Access token firmado, de vida corta (objetivo inicial: 10 minutos).
+- Refresh token opaco y aleatorio, almacenado en D1 únicamente como hash; objetivo inicial de expiración: 30 días.
+- Rotación del refresh token en cada uso.
+- Detección de reutilización: revocar la familia de sesión afectada.
+- Logout revoca la sesión actual; revocación de dispositivo invalida todas sus sesiones.
+- No registrar PIN, access token, refresh token ni secretos de emparejamiento.
+
+Los tiempos son parámetros iniciales, sujetos a pruebas y revisión de seguridad.
+
+## Hash del PIN y presupuesto de Workers
+
+No se debe fijar PBKDF2 ni un número de iteraciones sin medirlo en el runtime y el plan de Workers que se usará. El límite de CPU de Workers Free puede ser incompatible con un KDF costoso. Antes de implementar la validación real:
+1. medir algoritmos disponibles en Workers Web Crypto;
+2. probar coste real bajo el límite CPU del plan;
+3. elegir parámetros que mantengan una resistencia razonable sin provocar fallos por presupuesto;
+4. aplicar rate limiting adicional por cuenta/dispositivo y demoras progresivas.
+
+No sustituir un KDF por un hash rápido simple del PIN. Un PIN corto tiene poca entropía; se recomienda que el propietario configure al menos ocho dígitos y que los intentos estén estrictamente limitados.
+
+## Límite de cinco dispositivos
+
+La regla debe ser garantizada en D1, no solo en JavaScript. La migración incorpora un trigger que rechaza la transición a `authorized` cuando ya existen cinco dispositivos autorizados del mismo usuario. El flujo de aprobación deberá ejecutar la comprobación, actualización del dispositivo, consumo de pairing y creación de sesión de forma atómica. Si cualquier paso falla, no se emiten tokens.
+
+## API propuesta (no implementada todavía)
+
+- `POST /api/auth/setup`: solo bootstrap administrativo de un solo uso; preferible ejecutar bootstrap fuera de una ruta pública.
+- `POST /api/auth/pair/request`: iniciar emparejamiento.
+- `GET /api/auth/pair/status`: consultar estado con secreto temporal.
+- `GET /api/auth/devices/pending`: listar solicitudes pendientes; propietario autenticado.
+- `POST /api/auth/devices/approve`: aprobar y completar vinculación.
+- `POST /api/auth/devices/reject`: rechazar solicitud.
+- `POST /api/auth/token/refresh`: rotar refresh token.
+- `GET /api/auth/me`: consultar cuenta.
+- `GET /api/auth/devices`: listar dispositivos.
+- `POST /api/auth/logout`: revocar sesión actual.
+- `POST /api/auth/devices/revoke`: revocar dispositivo y sesiones.
+- `POST /api/auth/pin/change`: cambio con reautenticación del propietario.
+
+Los endpoints son una propuesta. Se pueden ajustar para reducir superficie de ataque y evitar exponer el bootstrap por HTTP.
+
+## Seguridad y operación
+
+- HTTPS obligatorio.
+- CORS limitado a los orígenes reales de la app cuando se conozcan; CORS no sustituye autenticación.
+- Validación estricta de método, tipo de contenido, tamaño de cuerpo y parámetros.
+- Rate limiting y enfriamiento progresivo para intentos de PIN y pairing.
+- Respuestas genéricas para fallos de autenticación.
+- Tokens y secretos nunca en logs ni mensajes de error.
+- Consultas SQL parametrizadas.
+- Revocación de sesiones al revocar un dispositivo.
+- Limpieza periódica de pairing expirados y eventos antiguos de intentos.
+- Verificar límites vigentes del plan Cloudflare antes de producción; no prometer coste cero ilimitado.
+
+## Orden de implementación
+
+1. Auditar el Worker y el frontend actuales; conservar endpoints TMDB.
+2. Crear D1 y aplicar la migración en entorno de pruebas.
+3. Diseñar y probar bootstrap administrativo.
+4. Implementar PIN, emparejamiento y aprobación.
+5. Implementar sesiones, rotación y revocación.
+6. Añadir middleware de autenticación y límites de intentos.
+7. Añadir pantalla de dispositivos autorizados y pendientes.
+8. Incorporar perfiles adaptativos independientes por dispositivo.
+9. Incorporar biblioteca y sincronización con confirmación de D1.
+10. Ejecutar pruebas de seguridad, concurrencia, desconexión y compatibilidad móvil/TV/PC.
+
+## Criterios antes de producción
+
+- El límite de cinco se mantiene bajo aprobaciones simultáneas.
+- No se puede acceder a endpoints privados sin sesión válida.
+- Un refresh token usado dos veces provoca la política de revocación definida.
+- Revocar un dispositivo invalida sus sesiones.
+- Pairing expirado/rechazado/consumido no puede completarse.
+- Ningún secreto aparece en frontend, APK, repositorio o logs.
+- La aplicación distingue caché local de datos confirmados por el servidor.
+- Migraciones y pruebas pasan en un entorno D1 de staging.
+
+## Estado
+
+Esta rama contiene únicamente planificación y esquema inicial. No se ha desplegado ningún Worker, no se ha creado ni modificado ninguna base D1 y no se ha cambiado la configuración activa de Cloudflare.
