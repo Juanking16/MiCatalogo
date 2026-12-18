@@ -79,6 +79,20 @@ No se debe fijar PBKDF2 ni un número de iteraciones sin medirlo en el runtime y
 
 No sustituir un KDF por un hash rápido simple del PIN. Un PIN corto tiene poca entropía; se recomienda que el propietario configure al menos ocho dígitos y que los intentos estén estrictamente limitados.
 
+## Experimento específico para Workers Free (2026-12-18)
+
+La cuenta de pruebas utiliza Workers Free. Se añadió al Worker aislado `micatalogo-staging` una pequeña batería de perfiles scrypt experimentales para medir si las configuraciones de menor coste caben en el presupuesto de CPU de Free:
+
+- `experimental-8MiB`: N=8192, r=8, p=1.
+- `experimental-4MiB`: N=4096, r=8, p=1.
+- `experimental-2MiB`: N=2048, r=8, p=1.
+
+Estos perfiles son exclusivamente diagnósticos. Reducir N por debajo de 16384 reduce la resistencia frente a ataques de diccionario y no se aprueba como configuración para guardar PIN. El objetivo es comprobar la viabilidad técnica, no relajar silenciosamente el estándar criptográfico.
+
+El Worker se volvió a desplegar solo en `micatalogo-staging` el 2026-12-18. Se verificó que conserva el binding D1 `DB`, la fecha de compatibilidad y `nodejs_compat`. No se modificó `micatalogo-api`, `main` ni los datos D1. Deployment: `3e61ce3d7840499082a1182ffa8ce53f`.
+
+Pendiente: ejecutar cada perfil una sola vez desde el cliente y revisar el campo **CPU time** de la invocación correspondiente en Observability. El tiempo total de `curl` no equivale a CPU. No se elegirá ningún perfil hasta contrastar CPU, límites de Free y resistencia criptográfica. Los resultados del benchmark usan entradas fijas de prueba y no se deben reutilizar para credenciales.
+
 ## Límite de cinco dispositivos
 
 La regla debe ser garantizada en D1, no solo en JavaScript. La migración incorpora un trigger que rechaza la transición a `authorized` cuando ya existen cinco dispositivos autorizados del mismo usuario. El flujo de aprobación deberá ejecutar la comprobación, actualización del dispositivo, consumo de pairing y creación de sesión de forma atómica. Si cualquier paso falla, no se emiten tokens.
