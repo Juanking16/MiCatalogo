@@ -15,6 +15,16 @@ const runScrypt = (password, salt, options) => new Promise((resolve, reject) => 
   });
 });
 
+const summarize = values => {
+  const sorted = [...values].sort((a, b) => a - b);
+  return {
+    samplesMs: values,
+    minMs: Number(sorted[0].toFixed(2)),
+    medianMs: Number(sorted[Math.floor(sorted.length / 2)].toFixed(2)),
+    maxMs: Number(sorted[sorted.length - 1].toFixed(2))
+  };
+};
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -75,33 +85,58 @@ export default {
     }
 
     if (url.pathname === "/_staging/scrypt-benchmark" && request.method === "POST") {
-      const results = [];
       const password = "test-only-password";
       const salt = "MiCatalogo-staging-test-salt";
       const configurations = [
-        { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 },
-        { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }
+        { label: "baseline-16MiB", N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 },
+        { label: "owasp-16MiB", N: 16384, r: 8, p: 5, maxmem: 64 * 1024 * 1024 },
+        { label: "baseline-32MiB", N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 },
+        { label: "owasp-32MiB", N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 }
       ];
+      const results = [];
 
       for (const config of configurations) {
-        const started = performance.now();
+        const options = {
+          N: config.N,
+          r: config.r,
+          p: config.p,
+          maxmem: config.maxmem
+        };
+        const samples = [];
+        let outputBytes = null;
+
         try {
-          const key = await runScrypt(password, salt, config);
+          // Warm-up is excluded from the measurements.
+          await runScrypt(password, salt, options);
+
+          // Three sequential derivations per configuration reduce timer quantization.
+          for (let sample = 0; sample < 3; sample++) {
+            const started = performance.now();
+            const key = await runScrypt(password, salt, options);
+            samples.push(performance.now() - started);
+            outputBytes = key.byteLength;
+          }
+
           results.push({
+            label: config.label,
             N: config.N,
             r: config.r,
             p: config.p,
             estimatedMemoryMiB: Math.round((128 * config.N * config.r) / (1024 * 1024)),
-            elapsedMs: Number((performance.now() - started).toFixed(2)),
-            outputBytes: key.byteLength,
+            outputBytes,
+            sampleCount: samples.length,
+            ...summarize(samples),
             status: "ok"
           });
         } catch (error) {
           results.push({
+            label: config.label,
             N: config.N,
             r: config.r,
             p: config.p,
-            elapsedMs: Number((performance.now() - started).toFixed(2)),
+            estimatedMemoryMiB: Math.round((128 * config.N * config.r) / (1024 * 1024)),
+            sampleCount: samples.length,
+            ...summarize(samples),
             status: "error",
             error: String(error).slice(0, 200)
           });
@@ -111,7 +146,8 @@ export default {
       return reply({
         worker: "micatalogo-staging",
         algorithm: "scrypt",
-        purpose: "benchmark-only; no credentials stored",
+        purpose: "benchmark-only; ephemeral test inputs; no credentials or results stored",
+        timing: "one warm-up plus three sequential samples per configuration; performance.now()",
         results
       });
     }
