@@ -1,6 +1,6 @@
 # Plan técnico: autenticación y sincronización con Cloudflare D1
 
-Estado: propuesta de implementación; no desplegada.
+Estado: esquema D1 remoto creado y validado; autenticación aún no implementada ni desplegada.
 Rama de trabajo: `plan/cloudflare-auth-d1`.
 Alcance: una cuenta propietaria, PIN, aprobación manual de dispositivos y máximo de cinco dispositivos autorizados.
 
@@ -38,7 +38,7 @@ La migración también añade índices y un trigger que impide superar cinco dis
 
 ## Flujo de bootstrap
 
-1. El propietario crea la base D1 y aplica las migraciones.
+1. El propietario crea la base D1 y aplica las migraciones. En esta rama ya existe una base de pruebas `micatalogo-db`; ver `D1-SCHEMA-VALIDATION.md`.
 2. Configura un secreto de bootstrap de alta entropía en el entorno de Cloudflare.
 3. Ejecuta un procedimiento administrativo controlado para crear el único usuario propietario y registrar el primer dispositivo.
 4. El secreto de bootstrap se elimina o rota y el bootstrap queda deshabilitado.
@@ -116,7 +116,7 @@ Los endpoints son una propuesta. Se pueden ajustar para reducir superficie de at
 ## Orden de implementación
 
 1. Auditar el Worker y el frontend actuales; conservar endpoints TMDB.
-2. Crear D1 y aplicar la migración en entorno de pruebas.
+2. Crear D1 y aplicar la migración en entorno de pruebas. COMPLETADO para `micatalogo-db`; falta probar el binding desde un Worker de staging.
 3. Diseñar y probar bootstrap administrativo.
 4. Implementar PIN, emparejamiento y aprobación.
 5. Implementar sesiones, rotación y revocación.
@@ -137,6 +137,16 @@ Los endpoints son una propuesta. Se pueden ajustar para reducir superficie de at
 - La aplicación distingue caché local de datos confirmados por el servidor.
 - Migraciones y pruebas pasan en un entorno D1 de staging.
 
-## Estado
+## Estado real al 2026-12-18
 
-Esta rama contiene únicamente planificación y esquema inicial. No se ha desplegado ningún Worker, no se ha creado ni modificado ninguna base D1 y no se ha cambiado la configuración activa de Cloudflare.
+- Base D1 de pruebas creada: `micatalogo-db`.
+- ID: `b330d1dd-a769-4fdf-b120-d1d8b45feb2b`.
+- Binding `DB` declarado en `cloudflare/wrangler.toml` en esta rama.
+- Migraciones 0001 y 0002 ejecutadas directamente en D1; los objetos fueron verificados en `sqlite_master`.
+- Los nombres de las dos migraciones se registraron en `d1_migrations` para que Wrangler reconozca el estado aplicado.
+- Pruebas remotas confirmaron el límite de cinco dispositivos y la revocación automática de sesiones. Los datos de prueba fueron eliminados.
+- El Worker no ha sido desplegado ni modificado en producción.
+- No se ha creado la cuenta propietaria real ni se ha configurado un PIN.
+- El Worker todavía no usa `env.DB` desde su código; falta validar el binding en runtime.
+
+La ejecución de SQL se hizo mediante la API de D1, no con `wrangler d1 migrations apply`. Antes de nuevas migraciones, verificar el historial con Wrangler para confirmar que detecta ambas como aplicadas.
