@@ -17,12 +17,12 @@ export default {
       return new Response(null, { headers });
     }
 
-    if (!env.TMDB_READ_TOKEN) {
-      return json({ error: "Falta configurar TMDB_READ_TOKEN" }, 500);
+    if (url.pathname === "/api/health") {
+      return json({ status: "ok", app: "MiCatalogo" });
     }
 
-    if (url.pathname === "/api/health") {
-      return json({ status: "ok" });
+    if (!env.TMDB_READ_TOKEN) {
+      return json({ error: "Falta configurar TMDB_READ_TOKEN" }, 500);
     }
 
     let endpoint = "";
@@ -34,20 +34,30 @@ export default {
     } else if (url.pathname === "/api/detalle") {
       const id = url.searchParams.get("id");
       const type = url.searchParams.get("type");
+
       if (!id || !["movie", "tv"].includes(type)) {
         return json({ error: "Parámetros incorrectos" }, 400);
       }
+
       endpoint = `${type}/${encodeURIComponent(id)}?language=es-ES`;
     } else {
       return json({ error: "Ruta no encontrada" }, 404);
     }
 
-    const response = await fetch(`https://api.themoviedb.org/3/${endpoint}`, {
-      headers: { Authorization: `Bearer ${env.TMDB_READ_TOKEN}` }
-    });
+    const response = await fetch(
+      `https://api.themoviedb.org/3/${endpoint}`,
+      {
+        headers: {
+          Authorization: `Bearer ${env.TMDB_READ_TOKEN}`
+        }
+      }
+    );
 
     const data = await response.json();
-    if (!response.ok) return json({ error: "Error de TMDB" }, response.status);
+
+    if (!response.ok) {
+      return json({ error: "Error de TMDB" }, response.status);
+    }
 
     if (url.pathname === "/api/buscar") {
       return json({
@@ -67,11 +77,19 @@ export default {
 
     return json({
       id: data.id,
+      type: url.searchParams.get("type"),
       title: data.title || data.name,
       overview: data.overview,
       poster: data.poster_path
         ? `https://image.tmdb.org/t/p/w500${data.poster_path}`
-        : null
+        : null,
+      seasons: (data.seasons || [])
+        .filter(s => s.season_number >= 1)
+        .map(s => ({
+          number: s.season_number,
+          name: s.name,
+          episodes: s.episode_count
+        }))
     });
   }
 };
