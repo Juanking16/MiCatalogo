@@ -1,35 +1,64 @@
-# Validación inicial del esquema D1
+# Validación del esquema D1
 
 Fecha: 2026-12-18.
 Rama: `plan/cloudflare-auth-d1`.
-Alcance: pruebas locales de compatibilidad SQLite; no es una prueba contra D1 remoto.
+Base remota de pruebas: `micatalogo-db`.
+Identificador: `b330d1dd-a769-4fdf-b120-d1d8b45feb2b`.
+Alcance: ejecución de migraciones y pruebas SQL directamente en Cloudflare D1. No se desplegó el Worker.
 
-## Archivos revisados
+## Migraciones aplicadas
 
-- `cloudflare/migrations/0001_auth_core.sql`: tablas, claves, índices, restricciones y límite de cinco dispositivos.
-- `cloudflare/migrations/0002_auth_integrity.sql`: integridad de pairing/sesión y revocación de sesiones al revocar un dispositivo.
+- `0001_auth_core.sql`: tablas, índices, restricciones y límite de cinco dispositivos autorizados.
+- `0002_auth_integrity.sql`: integridad de pairing/sesión y revocación de sesiones al revocar un dispositivo.
 
-## Resultados en SQLite local
+Las dos migraciones se ejecutaron en D1 y se verificaron en `sqlite_master`. Se registraron los nombres de ambas en `d1_migrations` para que futuras operaciones de Wrangler reconozcan el estado aplicado.
+
+## Objetos verificados en D1
+
+Tablas de aplicación:
+- `users`
+- `user_credentials`
+- `devices`
+- `device_pairings`
+- `sessions`
+- `auth_attempts`
+
+También están presentes los índices definidos por las migraciones y los ocho triggers de integridad.
+
+## Resultados de pruebas remotas
 
 | Prueba | Resultado |
 |---|---|
-| Crear esquema inicial | PASS |
-| Crear triggers de integridad | PASS |
-| Impedir una segunda cuenta propietaria | PASS |
-| Permitir cinco dispositivos autorizados | PASS |
-| Rechazar el sexto dispositivo en INSERT | PASS |
-| Rechazar la aprobación del sexto dispositivo | PASS |
-| Rechazar una sesión vinculada a dispositivo revocado | PASS |
-| Revocar sesiones activas al revocar dispositivo | PASS |
+| Crear las tablas e índices en D1 | PASS |
+| Crear los ocho triggers | PASS |
+| Registrar las dos migraciones en `d1_migrations` | PASS |
+| Insertar una cuenta propietaria temporal | PASS |
+| Autorizar cinco dispositivos | PASS |
+| Intentar insertar el sexto dispositivo | RECHAZADO correctamente por `device_limit_reached` |
+| Crear una sesión de prueba para dispositivo autorizado | PASS |
+| Revocar el dispositivo | PASS |
+| Comprobar revocación automática de su sesión | PASS |
+| Eliminar los datos temporales de prueba | PASS |
+| Verificar que no quedan usuario, dispositivos ni sesión de prueba | PASS |
 
-## Límites de esta validación
+La prueba de revocación confirmó que D1 escribió automáticamente `revoked_at` en la sesión cuando el dispositivo cambió a estado `revoked`.
 
-- Se ejecutó contra SQLite local desde un entorno de prueba, no mediante Wrangler contra D1.
-- No se ha probado concurrencia real de aprobaciones en D1.
-- No se ha medido el coste de PBKDF2 en Workers Free.
-- No existe todavía binding D1 en `wrangler.toml`, porque falta crear la base y obtener su ID.
-- No se ha ejecutado ninguna migración remota ni se ha desplegado el Worker.
+## Validación local anterior
+
+Las pruebas SQLite locales también habían pasado:
+- Restricción de una sola cuenta propietaria.
+- Límite de cinco dispositivos tanto en inserción directa como en transición de pendiente a autorizado.
+- Integridad de pairing y sesiones.
+
+## Límites pendientes
+
+- No se ha probado concurrencia real de aprobaciones de dispositivos.
+- No se ha medido el coste de PBKDF2 ni se ha fijado el KDF definitivo del PIN en Workers Free.
+- No se ha creado todavía la cuenta propietaria real ni se ha configurado un PIN.
+- No se han implementado los endpoints de autenticación.
+- No se ha conectado el Worker a D1 en producción ni se ha desplegado una versión nueva.
+- La base es un entorno de pruebas separado; no contiene datos personales ni credenciales reales.
 
 ## Siguiente paso seguro
 
-Crear una base D1 de pruebas solo después de la confirmación del propietario, configurar el binding con el ID real, aplicar las migraciones en local y ejecutar la batería de pruebas en el runtime de D1. Después medir la derivación de PIN en Workers antes de definir el algoritmo final.
+Revisar el binding y el historial de migraciones con Wrangler en entorno local, medir la derivación del PIN en el runtime Workers y diseñar el bootstrap administrativo. No habilitar autenticación ni desplegar hasta completar esas verificaciones.
