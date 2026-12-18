@@ -152,20 +152,64 @@ async function loadDiscovery() {
   }
 }
 
-async function loadGenre(genreId, genreName) {
+async function loadGenre(genreId, genreName, type = "movie") {
   discovery.hidden = false;
   discovery.replaceChildren(el("p", "discovery-loading", `Cargando películas de ${genreName}…`));
   results.replaceChildren();
   currentItems = [];
   try {
-    const data = await apiGet(`/api/catalogo?type=movie&category=genre&genre=${encodeURIComponent(genreId)}`);
-    discovery.replaceChildren(createShelf(`Películas de ${genreName}`, data.results || [], "EXPLORA ESTE GÉNERO"));
+    const data = await apiGet(`/api/catalogo?type=${type}&category=genre&genre=${encodeURIComponent(genreId)}`);
+    discovery.replaceChildren(createShelf(`${type === "tv" ? "Series" : "Películas"} de ${genreName}`, data.results || [], "EXPLORA ESTE GÉNERO"));
     message.textContent = `${data.results?.length || 0} títulos encontrados en ${genreName}.`;
   } catch {
     discovery.replaceChildren(el("p", "discovery-error", "No se pudo cargar este género."));
   }
 }
 
+
+
+async function loadDiscoveryType(type) {
+  const label = type === "tv" ? "series" : "películas";
+  discovery.hidden = false;
+  catalogToolbar.hidden = true;
+  results.replaceChildren();
+  discovery.replaceChildren(el("p", "discovery-loading", `Cargando ${label}…`));
+  currentItems = [];
+  try {
+    const [trending, popular, topRated, genreData] = await Promise.all([
+      apiGet(`/api/catalogo?type=${type}&category=trending`),
+      apiGet(`/api/catalogo?type=${type}&category=popular`),
+      apiGet(`/api/catalogo?type=${type}&category=top_rated`),
+      apiGet(`/api/generos?type=${type}`)
+    ]);
+    discovery.replaceChildren();
+    const shelves = [
+      [`Tendencias de ${label}`, trending.results, "LO MÁS VISTO ESTA SEMANA"],
+      [`${type === "tv" ? "Series" : "Películas"} populares`, popular.results, "PARA DESCUBRIR"],
+      ["Las mejor valoradas", topRated.results, "FAVORITAS DEL PÚBLICO"]
+    ];
+    shelves.forEach(([title, items, eyebrow]) => {
+      if (items?.length) discovery.appendChild(createShelf(title, items, eyebrow));
+    });
+    const genres = (genreData.genres || []).filter(genre => genre.name && genre.id).slice(0, 12);
+    if (genres.length) {
+      const genreSection = el("section", "genre-section");
+      genreSection.append(el("span", "shelf-eyebrow", "EXPLORA POR CATEGORÍA"), el("h3", "", `Géneros de ${label}`));
+      const chips = el("div", "genre-chips");
+      genres.forEach(genre => {
+        const button = el("button", "genre-chip", genre.name);
+        button.type = "button";
+        button.addEventListener("click", () => loadGenre(genre.id, genre.name, type));
+        chips.appendChild(button);
+      });
+      genreSection.appendChild(chips);
+      discovery.appendChild(genreSection);
+    }
+    message.textContent = `Catálogo de ${label} actualizado.`;
+  } catch {
+    discovery.replaceChildren(el("p", "discovery-error", "No se pudo cargar esta categoría. Comprueba que TMDB esté configurado en staging."));
+  }
+}
 
 function showHome() {
   currentItems = [];
@@ -363,7 +407,7 @@ document.querySelectorAll(".catalog-filter").forEach(button => {
 document.querySelectorAll(".nav-link[data-filter]").forEach(link => {
   link.addEventListener("click", event => {
     event.preventDefault();
-    setFilter(link.dataset.filter);
+    loadDiscoveryType(link.dataset.filter);
     document.getElementById("catalog-title").scrollIntoView({ behavior: "smooth" });
   });
 });
