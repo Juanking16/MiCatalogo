@@ -26,6 +26,14 @@ function crearReproductor(contenedor, tipo, id, temporada, episodio, titulo) {
   const player = crearElemento("div", "player-section");
   const heading = crearElemento("h3", "", "▶ " + titulo);
 
+  const status = crearElemento(
+    "p",
+    "player-status",
+    "Conectando con FacilitoPlay..."
+  );
+  status.setAttribute("role", "status");
+  status.setAttribute("aria-live", "polite");
+
   const frameBox = crearElemento("div", "player-frame");
   const iframe = document.createElement("iframe");
 
@@ -33,18 +41,74 @@ function crearReproductor(contenedor, tipo, id, temporada, episodio, titulo) {
   iframe.title = titulo;
   iframe.allow = "autoplay; fullscreen; picture-in-picture";
   iframe.allowFullscreen = true;
-  iframe.loading = "lazy";
+  iframe.loading = "eager";
+
+  // El evento load solo confirma la navegación del iframe, no que el vídeo reproduzca.
+  iframe.addEventListener("load", () => {
+    status.textContent = "Reproductor cargado; esperando respuesta del servidor...";
+  });
+
+  // Aceptar únicamente mensajes del iframe de FacilitoPlay y de su origen exacto.
+  function recibirEventoFacilitoPlay(event) {
+    if (event.source !== iframe.contentWindow) return;
+    if (event.origin !== new URL(iframe.src).origin) return;
+
+    const data = event.data;
+    if (!data || typeof data !== "object" || data.source !== "facilitoplay") return;
+
+    const tiempo = segundos => {
+      if (!Number.isFinite(Number(segundos))) return null;
+      const total = Math.max(0, Math.floor(Number(segundos)));
+      return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+    };
+
+    switch (data.event) {
+      case "ready":
+        status.textContent = "FacilitoPlay encontró servidores; cargando vídeo...";
+        break;
+      case "play":
+        status.textContent = "Reproduciendo vídeo.";
+        break;
+      case "pause":
+        status.textContent = "Vídeo pausado.";
+        break;
+      case "time": {
+        const actual = tiempo(data.currentTime);
+        const duracion = tiempo(data.duration);
+        status.textContent = actual && duracion
+          ? `Reproduciendo · ${actual} / ${duracion}`
+          : "Reproduciendo vídeo.";
+        break;
+      }
+      case "ended":
+        status.textContent = "Vídeo finalizado.";
+        break;
+      case "unavailable":
+        status.textContent = data.reason === "retirado"
+          ? "Contenido retirado."
+          : "Este título no tiene servidores disponibles.";
+        break;
+      case "error":
+        status.textContent = data.reason === "sin-servidores-que-funcionen"
+          ? "Ningún servidor funcionó en el idioma seleccionado."
+          : "FacilitoPlay informó un error de reproducción.";
+        break;
+    }
+  }
+
+  window.addEventListener("message", recibirEventoFacilitoPlay);
 
   frameBox.appendChild(iframe);
 
   const close = crearElemento("button", "player-close", "✕ Cerrar reproductor");
 
   close.onclick = () => {
+    window.removeEventListener("message", recibirEventoFacilitoPlay);
     iframe.src = "about:blank";
     player.remove();
   };
 
-  player.append(heading, frameBox, close);
+  player.append(heading, status, frameBox, close);
   contenedor.appendChild(player);
 
   player.scrollIntoView({ behavior: "smooth", block: "start" });
