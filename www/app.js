@@ -1,295 +1,270 @@
+"use strict";
 
 const API = window.APP_CONFIG.API_BASE_URL.replace(/\/$/, "");
 const FACILITOPLAY = "https://facilitoplay.com";
-
 const results = document.getElementById("results");
 const message = document.getElementById("message");
-const details = document.getElementById("details");
+const modal = document.getElementById("detail-modal");
+const modalContent = document.getElementById("modal-content");
+let currentItems = [];
+let activeFilter = "all";
+let lastFocused = null;
 
-function crearElemento(tag, className, text) {
-  const element = document.createElement(tag);
-  if (className) element.className = className;
-  if (text !== undefined) element.textContent = text;
-  return element;
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
 }
 
-function facilitoplayUrl(tipo, id, temporada = 1, episodio = 1) {
-  return tipo === "tv"
-    ? `${FACILITOPLAY}/e/serie/${id}/${temporada}/${episodio}`
-    : `${FACILITOPLAY}/e/pelicula/${id}`;
+function setFilter(filter) {
+  activeFilter = filter;
+  document.querySelectorAll(".catalog-filter").forEach(button => {
+    const active = button.dataset.filter === filter;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+  renderCatalog();
 }
 
-function crearReproductor(contenedor, tipo, id, temporada, episodio, titulo) {
-  const oldPlayer = contenedor.querySelector(".player-section");
-  if (oldPlayer) oldPlayer.remove();
+function renderCatalog() {
+  results.replaceChildren();
+  const filtered = currentItems.filter(item =>
+    activeFilter === "all" || item.type === activeFilter
+  );
+  if (!filtered.length) {
+    if (currentItems.length) message.textContent = "No hay contenido en esta categoría dentro de los resultados.";
+    return;
+  }
 
-  const player = crearElemento("div", "player-section");
-  const heading = crearElemento("h3", "", "▶ " + titulo);
+  const groups = activeFilter === "all"
+    ? [
+        { type: "movie", title: "Películas", items: filtered.filter(x => x.type === "movie") },
+        { type: "tv", title: "Series", items: filtered.filter(x => x.type === "tv") }
+      ]
+    : [{ type: activeFilter, title: activeFilter === "movie" ? "Películas" : "Series", items: filtered }];
 
-  const frameBox = crearElemento("div", "player-frame");
-  const iframe = document.createElement("iframe");
-
-  iframe.src = facilitoplayUrl(tipo, id, temporada, episodio);
-  iframe.title = titulo;
-  iframe.allow = "autoplay; fullscreen; picture-in-picture";
-  iframe.allowFullscreen = true;
-  iframe.loading = "lazy";
-
-  frameBox.appendChild(iframe);
-
-  const close = crearElemento("button", "player-close", "✕ Cerrar reproductor");
-
-  close.onclick = () => {
-    iframe.src = "about:blank";
-    player.remove();
-  };
-
-  player.append(heading, frameBox, close);
-  contenedor.appendChild(player);
-
-  player.scrollIntoView({ behavior: "smooth", block: "start" });
+  groups.forEach(group => {
+    if (!group.items.length) return;
+    const shelf = el("section", "catalog-shelf");
+    const heading = el("div", "shelf-heading");
+    heading.append(el("h3", "", group.title), el("span", "shelf-count", String(group.items.length)));
+    const rail = el("div", "movie-rail");
+    group.items.forEach(item => rail.appendChild(createCard(item)));
+    shelf.append(heading, rail);
+    results.appendChild(shelf);
+  });
 }
 
-function crearTarjeta(item) {
-  const card = crearElemento("article", "movie");
+function createCard(item) {
+  const card = el("article", "movie-card");
+  const button = el("button", "movie-open");
+  button.type = "button";
+  button.setAttribute("aria-label", "Ver detalles de " + item.title);
 
+  const posterWrap = el("span", "movie-poster-wrap");
   const img = document.createElement("img");
   img.src = item.poster || "";
   img.alt = item.title || "Póster";
   img.loading = "lazy";
+  img.onerror = () => { img.style.visibility = "hidden"; };
+  const playMark = el("span", "poster-play", "▶");
+  posterWrap.append(img, playMark);
 
-  img.onerror = () => {
-    img.style.visibility = "hidden";
-  };
-
-  const type = crearElemento(
-    "p",
-    "movie-type",
-    item.type === "tv" ? "SERIE" : "PELÍCULA"
-  );
-
-  const title = crearElemento("h3", "", item.title);
-
-  const button = crearElemento("button", "", "Ver detalles");
-
-  button.onclick = () => showDetails(item.id, item.type);
-
-  card.append(img, type, title, button);
-
+  const type = el("span", "movie-type", item.type === "tv" ? "SERIE" : "PELÍCULA");
+  const title = el("span", "movie-title", item.title || "Sin título");
+  button.append(posterWrap, type, title);
+  button.addEventListener("click", () => showDetails(item.id, item.type, button));
+  card.appendChild(button);
   return card;
 }
 
 async function searchMovies() {
   const query = document.getElementById("search").value.trim();
-
   if (query.length < 2) {
     message.textContent = "Escribe al menos 2 caracteres.";
     return;
   }
 
   message.textContent = "Buscando contenido...";
-  results.innerHTML = "";
-  details.innerHTML = "";
+  results.replaceChildren();
+  currentItems = [];
 
   try {
-    const response = await fetch(
-      `${API}/api/buscar?q=${encodeURIComponent(query)}`
-    );
-
+    const response = await fetch(`${API}/api/buscar?q=${encodeURIComponent(query)}`);
     if (!response.ok) throw new Error("Error de búsqueda");
-
     const data = await response.json();
+    currentItems = (data.results || []).filter(item => item && item.id && ["movie", "tv"].includes(item.type));
 
-    if (!data.results || !data.results.length) {
+    if (!currentItems.length) {
       message.textContent = "No encontramos resultados. Intenta con otro título.";
       return;
     }
-
-    message.textContent = `${data.results.length} resultados encontrados`;
-
-    const fragment = document.createDocumentFragment();
-
-    data.results.forEach(item => {
-      fragment.appendChild(crearTarjeta(item));
-    });
-
-    results.appendChild(fragment);
-
+    message.textContent = `${currentItems.length} resultados encontrados`;
+    setFilter("all");
   } catch (error) {
     message.textContent = "No se pudo conectar. Comprueba tu conexión a internet.";
   }
 }
 
-async function showDetails(id, type) {
-  details.innerHTML = "";
-  details.textContent = "Cargando información...";
+function openModal() {
+  lastFocused = document.activeElement;
+  modal.hidden = false;
+  document.body.classList.add("modal-open");
+  const close = modal.querySelector(".modal-close");
+  close.focus();
+}
+
+function closeModal() {
+  if (modal.hidden) return;
+  const frame = modalContent.querySelector("iframe");
+  if (frame) frame.src = "about:blank";
+  modalContent.replaceChildren();
+  modal.hidden = true;
+  document.body.classList.remove("modal-open");
+  if (lastFocused && typeof lastFocused.focus === "function") lastFocused.focus();
+}
+
+function createPlayer(container, type, id, season, episode, title) {
+  const player = el("section", "player-section");
+  const top = el("div", "player-heading");
+  top.append(el("div", "player-live-dot"), el("h3", "", title));
+  const frameBox = el("div", "player-frame");
+  const iframe = document.createElement("iframe");
+  iframe.src = type === "tv"
+    ? `${FACILITOPLAY}/e/serie/${id}/${season}/${episode}`
+    : `${FACILITOPLAY}/e/pelicula/${id}`;
+  iframe.title = title;
+  iframe.allow = "autoplay; fullscreen; picture-in-picture";
+  iframe.allowFullscreen = true;
+  iframe.loading = "eager";
+  frameBox.appendChild(iframe);
+  const close = el("button", "player-close", "Cerrar reproductor");
+  close.type = "button";
+  close.addEventListener("click", () => {
+    iframe.src = "about:blank";
+    player.remove();
+  });
+  player.append(top, frameBox, close);
+  container.appendChild(player);
+  player.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+async function showDetails(id, type, trigger) {
+  modalContent.replaceChildren(el("p", "loading-details", "Cargando información…"));
+  openModal();
 
   try {
-    const response = await fetch(
-      `${API}/api/detalle?id=${encodeURIComponent(id)}&type=${type}`
-    );
-
+    const response = await fetch(`${API}/api/detalle?id=${encodeURIComponent(id)}&type=${type}`);
     if (!response.ok) throw new Error("Error al cargar detalles");
-
     const item = await response.json();
+    modalContent.replaceChildren();
 
-    details.innerHTML = "";
-
+    const layout = el("div", "detail-layout");
     const poster = document.createElement("img");
     poster.className = "detail-poster";
     poster.src = item.poster || "";
     poster.alt = item.title || "Póster";
+    poster.onerror = () => { poster.style.visibility = "hidden"; };
 
-    const info = crearElemento("div", "detail-info");
-
-    const category = crearElemento(
-      "span",
-      "movie-type",
-      type === "tv" ? "SERIE" : "PELÍCULA"
-    );
-
-    const title = crearElemento("h2", "", item.title);
-
-    const overview = crearElemento(
-      "p",
-      "description",
-      item.overview || "No hay descripción disponible."
-    );
-
-    info.append(category, title, overview);
-
-    details.append(poster, info);
+    const info = el("div", "detail-info");
+    const eyebrow = el("span", "detail-eyebrow", type === "tv" ? "SERIE" : "PELÍCULA");
+    const title = el("h2", "", item.title || "Sin título");
+    title.id = "modal-title";
+    const overview = el("p", "description", item.overview || "No hay descripción disponible.");
+    info.append(eyebrow, title, overview);
 
     if (type === "movie") {
-      const play = crearElemento(
-        "button",
-        "play-button",
-        "▶ Reproducir película"
-      );
-
-      play.onclick = () => {
-        crearReproductor(
-          details,
-          "movie",
-          id,
-          1,
-          1,
-          item.title
-        );
-      };
-
+      const play = el("button", "play-button", "▶  Reproducir película");
+      play.type = "button";
+      play.addEventListener("click", () => {
+        const old = modalContent.querySelector(".player-section");
+        if (old) old.remove();
+        createPlayer(modalContent, "movie", id, 1, 1, item.title || "Película");
+      });
       info.appendChild(play);
     }
 
-    if (type === "tv") {
-      crearControlesSerie(details, item);
-    }
-
-    details.scrollIntoView({
-      behavior: "smooth",
-      block: "start"
-    });
-
+    layout.append(poster, info);
+    modalContent.appendChild(layout);
+    if (type === "tv") createSeriesControls(modalContent, item);
   } catch (error) {
-    details.textContent = "No se pudieron cargar los detalles. Intenta nuevamente.";
+    modalContent.replaceChildren(el("p", "loading-details", "No se pudieron cargar los detalles. Intenta nuevamente."));
   }
 }
 
-function crearControlesSerie(contenedor, item) {
+function createSeriesControls(container, item) {
   const seasons = item.seasons || [];
-
   if (!seasons.length) {
-    contenedor.appendChild(
-      crearElemento("p", "", "No hay temporadas disponibles.")
-    );
+    container.appendChild(el("p", "series-empty", "No hay temporadas disponibles."));
     return;
   }
 
-  const section = crearElemento("div", "series-controls");
-
-  const heading = crearElemento("h3", "", "Selecciona tu episodio");
-
-  const seasonLabel = crearElemento("label", "", "Temporada");
-
+  const section = el("section", "series-controls");
+  section.appendChild(el("h3", "", "Elige dónde continuar"));
+  const fields = el("div", "episode-fields");
+  const seasonField = el("div", "episode-field");
+  const seasonLabel = el("label", "", "Temporada");
   const seasonSelect = document.createElement("select");
-
-  const episodeLabel = crearElemento("label", "", "Episodio");
-
+  seasonSelect.setAttribute("aria-label", "Temporada");
+  const episodeField = el("div", "episode-field");
+  const episodeLabel = el("label", "", "Episodio");
   const episodeSelect = document.createElement("select");
-
-  const play = crearElemento(
-    "button",
-    "play-button",
-    "▶ Reproducir episodio"
-  );
+  episodeSelect.setAttribute("aria-label", "Episodio");
 
   seasons.forEach(season => {
     const option = document.createElement("option");
-
     option.value = season.number;
     option.textContent = season.name || `Temporada ${season.number}`;
-
     seasonSelect.appendChild(option);
   });
 
-  function cargarEpisodios() {
-    episodeSelect.innerHTML = "";
-
-    const selectedSeason = seasons.find(
-      season => String(season.number) === seasonSelect.value
-    );
-
-    const count = selectedSeason?.episodes || 0;
-
-    if (count === 0) {
-      const option = document.createElement("option");
-      option.value = "1";
-      option.textContent = "Episodio 1";
-      episodeSelect.appendChild(option);
-      return;
-    }
-
+  function loadEpisodes() {
+    episodeSelect.replaceChildren();
+    const selected = seasons.find(s => String(s.number) === seasonSelect.value);
+    const count = selected?.episodes || 1;
     for (let i = 1; i <= count; i++) {
       const option = document.createElement("option");
-
-      option.value = i;
+      option.value = String(i);
       option.textContent = `Episodio ${i}`;
-
       episodeSelect.appendChild(option);
     }
   }
 
-  seasonSelect.addEventListener("change", cargarEpisodios);
+  seasonSelect.addEventListener("change", loadEpisodes);
+  loadEpisodes();
+  seasonField.append(seasonLabel, seasonSelect);
+  episodeField.append(episodeLabel, episodeSelect);
+  fields.append(seasonField, episodeField);
 
-  cargarEpisodios();
-
-  play.onclick = () => {
-    crearReproductor(
-      contenedor,
-      "tv",
-      item.id,
-      seasonSelect.value,
-      episodeSelect.value,
-      `${item.title} - T${seasonSelect.value} E${episodeSelect.value}`
-    );
-  };
-
-  section.append(
-    heading,
-    seasonLabel,
-    seasonSelect,
-    episodeLabel,
-    episodeSelect,
-    play
-  );
-
-  contenedor.appendChild(section);
+  const play = el("button", "play-button", "▶  Reproducir episodio");
+  play.type = "button";
+  play.addEventListener("click", () => {
+    const old = container.querySelector(".player-section");
+    if (old) old.remove();
+    createPlayer(container, "tv", item.id, seasonSelect.value, episodeSelect.value,
+      `${item.title} · T${seasonSelect.value} E${episodeSelect.value}`);
+  });
+  section.append(fields, play);
+  container.appendChild(section);
 }
 
-document.getElementById("searchBtn")
-  .addEventListener("click", searchMovies);
+document.getElementById("searchBtn").addEventListener("click", searchMovies);
+document.getElementById("search").addEventListener("keydown", event => {
+  if (event.key === "Enter") searchMovies();
+});
 
-document.getElementById("search")
-  .addEventListener("keydown", event => {
-    if (event.key === "Enter") searchMovies();
+document.querySelectorAll(".catalog-filter").forEach(button => {
+  button.addEventListener("click", () => setFilter(button.dataset.filter));
+});
+document.querySelectorAll(".nav-link[data-filter]").forEach(link => {
+  link.addEventListener("click", event => {
+    event.preventDefault();
+    setFilter(link.dataset.filter);
+    document.getElementById("catalog-title").scrollIntoView({ behavior: "smooth" });
   });
+});
+modal.querySelectorAll("[data-close-modal]").forEach(node => node.addEventListener("click", closeModal));
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") closeModal();
+});
