@@ -53,7 +53,7 @@ AFTER UPDATE OF status ON devices
 WHEN NEW.status = 'revoked' AND OLD.status <> 'revoked'
 BEGIN
   UPDATE sessions
-  SET revoked_at = COALESCE(revoked_at, NEW.last_seen_at)
+  SET revoked_at = COALESCE(revoked_at, CAST(strftime('%s', 'now') AS INTEGER))
   WHERE device_id = NEW.id
     AND user_id = NEW.user_id
     AND revoked_at IS NULL;
