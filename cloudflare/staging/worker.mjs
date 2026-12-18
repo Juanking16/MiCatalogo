@@ -185,7 +185,7 @@ export default {
       if (url.pathname === "/api/detalle" && request.method === "GET") {
         const id = url.searchParams.get("id");
         const type = url.searchParams.get("type");
-        if (!id || !/^\\d+$/.test(id) || !["movie", "tv"].includes(type)) return reply({ error: "invalid_parameters" }, 400);
+        if (!id || !/^\d+$/.test(id) || !["movie", "tv"].includes(type)) return reply({ error: "invalid_parameters" }, 400);
         const data = await tmdb(`${type}/${id}?language=es-ES`, env);
         return reply({
           ...normalize(data, type),
@@ -201,7 +201,7 @@ export default {
       if (reason.includes("TMDB_READ_TOKEN_MISSING")) {
         return reply({ error: "tmdb_not_configured", message: "Configura TMDB_READ_TOKEN como secret en el Worker de staging." }, 503);
       }
-      const status = reason.match(/TMDB_UPSTREAM_(\\d+)/)?.[1];
+      const status = reason.match(/TMDB_UPSTREAM_(\d+)/)?.[1];
       return reply({ error: "catalog_service_error", upstreamStatus: status ? Number(status) : null }, status ? 502 : 500);
     }
   }
