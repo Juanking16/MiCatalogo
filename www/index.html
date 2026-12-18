@@ -10,12 +10,16 @@
 </head>
 <body>
   <a class="skip-link" href="#main-content">Saltar al contenido</a>
-
   <header class="topbar">
     <a class="brand" href="#" aria-label="MiCatalogo, inicio">
       <span class="brand-icon" aria-hidden="true">M</span>
       <span class="brand-name">Mi<span>Catalogo</span></span>
     </a>
+    <nav class="main-nav" aria-label="Navegación principal">
+      <a class="nav-link active" href="#main-content">Inicio</a>
+      <a class="nav-link" href="#results" data-filter="movie">Películas</a>
+      <a class="nav-link" href="#results" data-filter="tv">Series</a>
+    </nav>
     <div class="topbar-meta">
       <span class="topbar-tag">TU CINE EN CASA</span>
       <span id="device-mode" class="device-mode" aria-live="polite">DETECTANDO</span>
@@ -29,16 +33,9 @@
         <span class="hero-label"><span class="live-dot" aria-hidden="true"></span> TU UNIVERSO DE ENTRETENIMIENTO</span>
         <h1 id="hero-title">Una historia para<br><span>cada momento.</span></h1>
         <p>Explora películas y series. Encuentra tu próxima historia favorita.</p>
-
         <div class="search" role="search">
           <span class="search-icon" aria-hidden="true">⌕</span>
-          <input
-            id="search"
-            type="search"
-            placeholder="Busca una película o serie..."
-            autocomplete="off"
-            aria-label="Buscar películas y series"
-          >
+          <input id="search" type="search" placeholder="Busca una película o serie..." autocomplete="off" aria-label="Buscar películas y series">
           <button id="searchBtn" type="button">Buscar <span aria-hidden="true">→</span></button>
         </div>
         <div class="hero-footnote"><span aria-hidden="true">✦</span> Tu catálogo, en todos tus dispositivos</div>
@@ -52,16 +49,27 @@
         <div>
           <span class="section-kicker">DESCUBRE ALGO NUEVO</span>
           <h2 id="catalog-title">Explora el catálogo</h2>
-          <p class="section-subtitle">Busca por título y descubre todos los detalles.</p>
+          <p class="section-subtitle">Tus búsquedas organizadas por tipo de contenido.</p>
         </div>
         <span class="section-decoration" aria-hidden="true">✦</span>
       </div>
-
+      <div class="catalog-toolbar" role="group" aria-label="Filtrar catálogo">
+        <button class="catalog-filter active" type="button" data-filter="all" aria-pressed="true">Todo</button>
+        <button class="catalog-filter" type="button" data-filter="movie" aria-pressed="false">Películas</button>
+        <button class="catalog-filter" type="button" data-filter="tv" aria-pressed="false">Series</button>
+      </div>
       <p id="message" role="status" aria-live="polite">Escribe el nombre de una película o serie para comenzar.</p>
-      <section id="results" class="grid" aria-label="Resultados del catálogo"></section>
-      <section id="details" aria-label="Detalles del contenido"></section>
+      <section id="results" class="catalog-results" aria-label="Resultados del catálogo"></section>
     </section>
   </main>
+
+  <div id="detail-modal" class="detail-modal" hidden>
+    <div class="detail-backdrop" data-close-modal></div>
+    <section class="detail-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <button class="modal-close" type="button" aria-label="Cerrar detalles" data-close-modal>✕</button>
+      <div id="modal-content" class="modal-content"></div>
+    </section>
+  </div>
 
   <footer>
     <div class="footer-brand"><span class="brand-icon footer-icon" aria-hidden="true">M</span> Mi<span>Catalogo</span></div>
