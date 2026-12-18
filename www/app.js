@@ -75,7 +75,10 @@ function createCard(item) {
 
   const type = el("span", "movie-type", item.type === "tv" ? "SERIE" : "PELÍCULA");
   const title = el("span", "movie-title", item.title || "Sin título");
+  const metaParts = [item.year, item.rating ? `★ ${item.rating}` : null].filter(Boolean);
+  const meta = el("span", "movie-meta", metaParts.join(" · "));
   button.append(posterWrap, type, title);
+  if (metaParts.length) button.appendChild(meta);
   button.addEventListener("click", () => showDetails(item.id, item.type, button));
   card.appendChild(button);
   return card;
