@@ -4,7 +4,7 @@ const API = window.APP_CONFIG.API_BASE_URL.replace(/\/$/, "");
 const FACILITOPLAY = "https://facilitoplay.com";
 const results = document.getElementById("results");
 const discovery = document.getElementById("discovery-catalog");
-let discoveryVisible = true;
+const catalogToolbar = document.querySelector(".catalog-toolbar");
 const message = document.getElementById("message");
 const modal = document.getElementById("detail-modal");
 const modalContent = document.getElementById("modal-content");
@@ -172,7 +172,7 @@ function showHome() {
   activeFilter = "all";
   results.replaceChildren();
   discovery.hidden = false;
-  discoveryVisible = true;
+  catalogToolbar.hidden = true;
   message.textContent = "Explora tendencias, películas populares y series.";
   loadDiscovery();
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -187,7 +187,7 @@ async function searchMovies() {
 
   message.textContent = "Buscando contenido...";
   discovery.hidden = true;
-  discoveryVisible = false;
+  catalogToolbar.hidden = false;
   results.replaceChildren();
   currentItems = [];
 
