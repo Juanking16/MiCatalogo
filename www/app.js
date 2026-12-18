@@ -21,7 +21,10 @@ function facilitoplayUrl(tipo, id, temporada = 1, episodio = 1) {
 
 function crearReproductor(contenedor, tipo, id, temporada, episodio, titulo) {
   const oldPlayer = contenedor.querySelector(".player-section");
-  if (oldPlayer) oldPlayer.remove();
+  if (oldPlayer) {
+    oldPlayer._facilitoCleanup?.();
+    oldPlayer.remove();
+  }
 
   const player = crearElemento("div", "player-section");
   const heading = crearElemento("h3", "", "▶ " + titulo);
@@ -97,13 +100,16 @@ function crearReproductor(contenedor, tipo, id, temporada, episodio, titulo) {
   }
 
   window.addEventListener("message", recibirEventoFacilitoPlay);
+  player._facilitoCleanup = () => {
+    window.removeEventListener("message", recibirEventoFacilitoPlay);
+  };
 
   frameBox.appendChild(iframe);
 
   const close = crearElemento("button", "player-close", "✕ Cerrar reproductor");
 
   close.onclick = () => {
-    window.removeEventListener("message", recibirEventoFacilitoPlay);
+    player._facilitoCleanup();
     iframe.src = "about:blank";
     player.remove();
   };
