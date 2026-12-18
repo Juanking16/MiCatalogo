@@ -1,61 +1,70 @@
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#090711">
-  <title>MiCatalogo</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#08070d">
+  <meta name="color-scheme" content="dark">
+  <title>MiCatalogo — Tu cine, a tu manera</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Saltar al contenido</a>
 
   <header class="topbar">
-    <div class="brand">
-      <span class="brand-icon">M</span>
-      <h1>Mi<span>Catalogo</span></h1>
+    <a class="brand" href="#" aria-label="MiCatalogo, inicio">
+      <span class="brand-icon" aria-hidden="true">M</span>
+      <span class="brand-name">Mi<span>Catalogo</span></span>
+    </a>
+    <div class="topbar-meta">
+      <span class="topbar-tag">TU CINE EN CASA</span>
+      <span id="device-mode" class="device-mode" aria-live="polite">DETECTANDO</span>
     </div>
-    <div class="topbar-meta"><span class="topbar-tag">TU CINE EN CASA</span><span id="device-mode" class="device-mode" aria-live="polite">DETECTANDO</span></div>
   </header>
 
-  <main>
-    <section class="hero">
+  <main id="main-content">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-glow" aria-hidden="true"></div>
       <div class="hero-content">
-        <span class="hero-label">BIENVENIDO A MICATALOGO</span>
-        <h2>Todo tu entretenimiento<br><span>en un solo lugar.</span></h2>
-        <p>Descubre películas y series para disfrutar cuando quieras.</p>
+        <span class="hero-label"><span class="live-dot" aria-hidden="true"></span> TU UNIVERSO DE ENTRETENIMIENTO</span>
+        <h1 id="hero-title">Una historia para<br><span>cada momento.</span></h1>
+        <p>Explora películas y series. Encuentra tu próxima historia favorita.</p>
 
-        <div class="search">
+        <div class="search" role="search">
+          <span class="search-icon" aria-hidden="true">⌕</span>
           <input
             id="search"
             type="search"
-            placeholder="¿Qué quieres ver hoy?"
+            placeholder="Busca una película o serie..."
             autocomplete="off"
+            aria-label="Buscar películas y series"
           >
-          <button id="searchBtn">Buscar</button>
+          <button id="searchBtn" type="button">Buscar <span aria-hidden="true">→</span></button>
         </div>
+        <div class="hero-footnote"><span aria-hidden="true">✦</span> Tu catálogo, en todos tus dispositivos</div>
       </div>
+      <div class="hero-orbit hero-orbit-one" aria-hidden="true"></div>
+      <div class="hero-orbit hero-orbit-two" aria-hidden="true"></div>
     </section>
 
-    <section class="catalog-section">
+    <section class="catalog-section" aria-labelledby="catalog-title">
       <div class="section-heading">
         <div>
-          <span class="section-kicker">EXPLORA</span>
-          <h2>Descubre contenido</h2>
+          <span class="section-kicker">DESCUBRE ALGO NUEVO</span>
+          <h2 id="catalog-title">Explora el catálogo</h2>
+          <p class="section-subtitle">Busca por título y descubre todos los detalles.</p>
         </div>
-        <span class="section-decoration">✦</span>
+        <span class="section-decoration" aria-hidden="true">✦</span>
       </div>
 
-      <p id="message">Busca tus películas y series favoritas.</p>
-
-      <section id="results" class="grid"></section>
-
-      <section id="details"></section>
+      <p id="message" role="status" aria-live="polite">Escribe el nombre de una película o serie para comenzar.</p>
+      <section id="results" class="grid" aria-label="Resultados del catálogo"></section>
+      <section id="details" aria-label="Detalles del contenido"></section>
     </section>
   </main>
 
   <footer>
-    <div class="footer-brand">Mi<span>Catalogo</span></div>
+    <div class="footer-brand"><span class="brand-icon footer-icon" aria-hidden="true">M</span> Mi<span>Catalogo</span></div>
     <p>Tu entretenimiento, a tu manera.</p>
     <small>© MiCatalogo</small>
   </footer>
@@ -63,6 +72,5 @@
   <script src="config.js"></script>
   <script src="adaptive-engine.js"></script>
   <script src="app.js"></script>
-
 </body>
 </html>
