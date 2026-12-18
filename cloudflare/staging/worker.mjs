@@ -15,15 +15,12 @@ const runScrypt = (password, salt, options) => new Promise((resolve, reject) => 
   });
 });
 
-const summarize = values => {
-  const sorted = [...values].sort((a, b) => a - b);
-  return {
-    samplesMs: values,
-    minMs: Number(sorted[0].toFixed(2)),
-    medianMs: Number(sorted[Math.floor(sorted.length / 2)].toFixed(2)),
-    maxMs: Number(sorted[sorted.length - 1].toFixed(2))
-  };
-};
+const SCRYPT_PROFILES = Object.freeze({
+  "baseline-16MiB": { N: 16384, r: 8, p: 1 },
+  "owasp-16MiB": { N: 16384, r: 8, p: 5 },
+  "baseline-32MiB": { N: 32768, r: 8, p: 1 },
+  "owasp-32MiB": { N: 32768, r: 8, p: 3 }
+});
 
 export default {
   async fetch(request, env) {
@@ -85,71 +82,55 @@ export default {
     }
 
     if (url.pathname === "/_staging/scrypt-benchmark" && request.method === "POST") {
-      const password = "test-only-password";
-      const salt = "MiCatalogo-staging-test-salt";
-      const configurations = [
-        { label: "baseline-16MiB", N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 },
-        { label: "owasp-16MiB", N: 16384, r: 8, p: 5, maxmem: 64 * 1024 * 1024 },
-        { label: "baseline-32MiB", N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 },
-        { label: "owasp-32MiB", N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 }
-      ];
-      const results = [];
+      const profile = url.searchParams.get("profile");
+      const config = SCRYPT_PROFILES[profile];
 
-      for (const config of configurations) {
-        const options = {
+      if (!config) {
+        return reply({
+          error: "invalid_profile",
+          allowedProfiles: Object.keys(SCRYPT_PROFILES),
+          usage: "POST /_staging/scrypt-benchmark?profile=baseline-16MiB"
+        }, 400);
+      }
+
+      const options = { ...config, maxmem: 64 * 1024 * 1024 };
+      const started = performance.now();
+
+      try {
+        const key = await runScrypt(
+          "test-only-password",
+          "MiCatalogo-staging-test-salt",
+          options
+        );
+
+        return reply({
+          worker: "micatalogo-staging",
+          algorithm: "scrypt",
+          purpose: "single-derivation benchmark; ephemeral test inputs; no credentials or results stored",
+          profile,
           N: config.N,
           r: config.r,
           p: config.p,
-          maxmem: config.maxmem
-        };
-        const samples = [];
-        let outputBytes = null;
-
-        try {
-          // Warm-up is excluded from the measurements.
-          await runScrypt(password, salt, options);
-
-          // Three sequential derivations per configuration reduce timer quantization.
-          for (let sample = 0; sample < 3; sample++) {
-            const started = performance.now();
-            const key = await runScrypt(password, salt, options);
-            samples.push(performance.now() - started);
-            outputBytes = key.byteLength;
-          }
-
-          results.push({
-            label: config.label,
-            N: config.N,
-            r: config.r,
-            p: config.p,
-            estimatedMemoryMiB: Math.round((128 * config.N * config.r) / (1024 * 1024)),
-            outputBytes,
-            sampleCount: samples.length,
-            ...summarize(samples),
-            status: "ok"
-          });
-        } catch (error) {
-          results.push({
-            label: config.label,
-            N: config.N,
-            r: config.r,
-            p: config.p,
-            estimatedMemoryMiB: Math.round((128 * config.N * config.r) / (1024 * 1024)),
-            sampleCount: samples.length,
-            ...summarize(samples),
-            status: "error",
-            error: String(error).slice(0, 200)
-          });
-        }
+          estimatedMemoryMiB: Math.round((128 * config.N * config.r) / (1024 * 1024)),
+          elapsedMs: Number((performance.now() - started).toFixed(2)),
+          outputBytes: key.byteLength,
+          derivations: 1,
+          status: "ok"
+        });
+      } catch (error) {
+        return reply({
+          worker: "micatalogo-staging",
+          algorithm: "scrypt",
+          profile,
+          N: config.N,
+          r: config.r,
+          p: config.p,
+          elapsedMs: Number((performance.now() - started).toFixed(2)),
+          derivations: 1,
+          status: "error",
+          error: String(error).slice(0, 200)
+        }, 500);
       }
-
-      return reply({
-        worker: "micatalogo-staging",
-        algorithm: "scrypt",
-        purpose: "benchmark-only; ephemeral test inputs; no credentials or results stored",
-        timing: "one warm-up plus three sequential samples per configuration; performance.now()",
-        results
-      });
     }
 
     if (url.pathname === "/") {
