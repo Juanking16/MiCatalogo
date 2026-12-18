@@ -525,3 +525,82 @@ footer small {
     max-width: 105px;
   }
 }
+
+
+/* ADAPTIVE ENGINE: PRESENTACIÓN SEGÚN DISPOSITIVO */
+.topbar-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.device-mode {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 9px;
+  border: 1px solid rgba(180,122,255,.28);
+  border-radius: 999px;
+  color: var(--purple-light);
+  background: rgba(145,71,255,.09);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+html[data-device-mode="tv"] .grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 24px 18px;
+}
+
+html[data-device-mode="desktop"] .grid {
+  grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+}
+
+html[data-device-mode="tablet"] .grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+html[data-device-mode="mobile"] .grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+html[data-performance-tier="low"] .movie,
+html[data-performance-tier="low"] .search button,
+html[data-performance-tier="low"] .play-button {
+  transition: none;
+  box-shadow: none;
+}
+
+html[data-device-mode="tv"] button,
+html[data-device-mode="tv"] input,
+html[data-device-mode="tv"] select {
+  min-height: 48px;
+}
+
+html[data-device-mode="tv"] .movie button {
+  font-size: 12px;
+  padding: 12px 8px;
+}
+
+@media (max-width: 720px) {
+  .topbar-meta .topbar-tag {
+    display: none;
+  }
+
+  html[data-device-mode="tablet"] .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  html[data-device-mode="mobile"] .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .device-mode {
+    font-size: 8px;
+    padding: 0 7px;
+  }
+}
