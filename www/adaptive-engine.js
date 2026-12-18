@@ -7,8 +7,8 @@
   const maxDimension = Math.max(screenWidth, screenHeight);
   const isAndroid = /Android/i.test(ua);
   const isTV = /Android TV|GoogleTV|Google TV|SMART-TV|SmartTV|HbbTV|BRAVIA|AFT[A-Z0-9]*/i.test(ua);
-  const isMobile = !isTV && (/Android|iPhone|iPod|Mobile/i.test(ua) || maxDimension < 900);
-  const isTablet = !isTV && !isMobile && (/iPad|Tablet/i.test(ua) || (isAndroid && maxDimension < 1400));
+  const isMobile = !isTV && (/Mobile|iPhone|iPod/i.test(ua) || (isAndroid && maxDimension < 900) || maxDimension < 720);
+  const isTablet = !isTV && !isMobile && (/iPad|Tablet/i.test(ua) || (isAndroid && !/Mobile/i.test(ua)));
 
   function getDeviceMode() {
     if (isTV) return "tv";
