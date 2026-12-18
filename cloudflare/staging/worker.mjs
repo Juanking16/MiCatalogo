@@ -1,9 +1,18 @@
+import { scrypt } from "node:crypto";
+
 const reply = (data, status = 200) => new Response(JSON.stringify(data), {
   status,
   headers: {
     "content-type": "application/json; charset=utf-8",
     "cache-control": "no-store"
   }
+});
+
+const runScrypt = (password, salt, options) => new Promise((resolve, reject) => {
+  scrypt(password, salt, 32, options, (error, derivedKey) => {
+    if (error) reject(error);
+    else resolve(derivedKey);
+  });
 });
 
 export default {
@@ -42,34 +51,20 @@ export default {
       const salt = encoder.encode("MiCatalogo-staging-test-salt");
 
       try {
-        const key = await crypto.subtle.importKey(
-          "raw",
-          encoder.encode("test-only-password"),
-          "PBKDF2",
-          false,
-          ["deriveBits"]
-        );
-
         for (const iterations of [100000, 150000, 210000]) {
           const started = performance.now();
+          const key = await crypto.subtle.importKey(
+            "raw", encoder.encode("test-only-password"), "PBKDF2", false, ["deriveBits"]
+          );
           await crypto.subtle.deriveBits({
-            name: "PBKDF2",
-            hash: "SHA-256",
-            salt,
-            iterations
+            name: "PBKDF2", hash: "SHA-256", salt, iterations
           }, key, 256);
-
           results.push({
             iterations,
             elapsedMs: Number((performance.now() - started).toFixed(2))
           });
         }
-
-        return reply({
-          worker: "micatalogo-staging",
-          algorithm: "PBKDF2-SHA-256",
-          results
-        });
+        return reply({ worker: "micatalogo-staging", algorithm: "PBKDF2-SHA-256", results });
       } catch (error) {
         return reply({
           worker: "micatalogo-staging",
@@ -77,6 +72,48 @@ export default {
           completed: results
         }, 500);
       }
+    }
+
+    if (url.pathname === "/_staging/scrypt-benchmark" && request.method === "POST") {
+      const results = [];
+      const password = "test-only-password";
+      const salt = "MiCatalogo-staging-test-salt";
+      const configurations = [
+        { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 },
+        { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }
+      ];
+
+      for (const config of configurations) {
+        const started = performance.now();
+        try {
+          const key = await runScrypt(password, salt, config);
+          results.push({
+            N: config.N,
+            r: config.r,
+            p: config.p,
+            estimatedMemoryMiB: Math.round((128 * config.N * config.r) / (1024 * 1024)),
+            elapsedMs: Number((performance.now() - started).toFixed(2)),
+            outputBytes: key.byteLength,
+            status: "ok"
+          });
+        } catch (error) {
+          results.push({
+            N: config.N,
+            r: config.r,
+            p: config.p,
+            elapsedMs: Number((performance.now() - started).toFixed(2)),
+            status: "error",
+            error: String(error).slice(0, 200)
+          });
+        }
+      }
+
+      return reply({
+        worker: "micatalogo-staging",
+        algorithm: "scrypt",
+        purpose: "benchmark-only; no credentials stored",
+        results
+      });
     }
 
     if (url.pathname === "/") {
