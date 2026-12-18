@@ -45,7 +45,8 @@ export default {
           d1: ping?.ok === 1 ? "connected" : "unexpected",
           migrationCount: migrations.results?.length ?? 0,
           migrations: (migrations.results ?? []).map(row => row.name),
-          authTablesFound: (tables.results ?? []).map(row => row.name),\n          adaptiveProfilesReady: (tables.results ?? []).some(row => row.name === "device_adaptive_profiles")
+          authTablesFound: (tables.results ?? []).map(row => row.name),
+          adaptiveProfilesReady: (tables.results ?? []).some(row => row.name === "device_adaptive_profiles")
         });
       } catch (error) {
         return reply({
