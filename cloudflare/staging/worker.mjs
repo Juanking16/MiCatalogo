@@ -17,6 +17,7 @@ const runScrypt = (password, salt, options) => new Promise((resolve, reject) => 
 
 const SCRYPT_PROFILES = Object.freeze({
   "experimental-8MiB": { N: 8192, r: 8, p: 1 },
+  "owasp-8MiB": { N: 8192, r: 8, p: 10 },
   "experimental-4MiB": { N: 4096, r: 8, p: 1 },
   "experimental-2MiB": { N: 2048, r: 8, p: 1 },
   "baseline-16MiB": { N: 16384, r: 8, p: 1 },
