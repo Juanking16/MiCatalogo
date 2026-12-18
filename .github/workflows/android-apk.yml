@@ -3,7 +3,9 @@ name: Generar APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
+      - plan/cloudflare-auth-d1
 
 jobs:
   build:

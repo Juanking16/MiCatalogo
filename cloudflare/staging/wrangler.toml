@@ -1,0 +1,17 @@
+name = "micatalogo-staging"
+main = "worker.mjs"
+compatibility_date = "2026-12-18"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+preview_urls = false
+
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "micatalogo-staging-db"
+database_id = "5699e9ff-d841-4a31-9101-692a3699fc0b"
