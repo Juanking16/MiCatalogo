@@ -37,7 +37,7 @@ export default {
           "SELECT name FROM d1_migrations ORDER BY id"
         ).all();
         const tables = await env.DB.prepare(
-          "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('users','user_credentials','devices','device_pairings','sessions','auth_attempts') ORDER BY name"
+          "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('users','user_credentials','devices','device_pairings','sessions','auth_attempts','device_adaptive_profiles') ORDER BY name"
         ).all();
 
         return reply({
@@ -45,7 +45,7 @@ export default {
           d1: ping?.ok === 1 ? "connected" : "unexpected",
           migrationCount: migrations.results?.length ?? 0,
           migrations: (migrations.results ?? []).map(row => row.name),
-          authTablesFound: (tables.results ?? []).map(row => row.name)
+          authTablesFound: (tables.results ?? []).map(row => row.name),\n          adaptiveProfilesReady: (tables.results ?? []).some(row => row.name === "device_adaptive_profiles")
         });
       } catch (error) {
         return reply({
