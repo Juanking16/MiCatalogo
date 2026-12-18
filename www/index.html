@@ -11,14 +11,14 @@
 <body>
   <a class="skip-link" href="#main-content">Saltar al contenido</a>
   <header class="topbar">
-    <a class="brand" href="#" aria-label="MiCatalogo, inicio">
+    <a class="brand" href="#catalog-title" aria-label="MiCatalogo, inicio">
       <span class="brand-icon" aria-hidden="true">M</span>
       <span class="brand-name">Mi<span>Catalogo</span></span>
     </a>
     <nav class="main-nav" aria-label="Navegación principal">
-      <a class="nav-link active" href="#main-content">Inicio</a>
-      <a class="nav-link" href="#results" data-filter="movie">Películas</a>
-      <a class="nav-link" href="#results" data-filter="tv">Series</a>
+      <a class="nav-link active" href="#catalog-title">Catálogo</a>
+      <a class="nav-link" href="#discovery-catalog" data-filter="movie">Películas</a>
+      <a class="nav-link" href="#discovery-catalog" data-filter="tv">Series</a>
     </nav>
     <div class="topbar-meta">
       <span class="topbar-tag">TU CINE EN CASA</span>
@@ -27,23 +27,6 @@
   </header>
 
   <main id="main-content">
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="hero-glow" aria-hidden="true"></div>
-      <div class="hero-content">
-        <span class="hero-label"><span class="live-dot" aria-hidden="true"></span> TU UNIVERSO DE ENTRETENIMIENTO</span>
-        <h1 id="hero-title">Una historia para<br><span>cada momento.</span></h1>
-        <p>Explora películas y series. Encuentra tu próxima historia favorita.</p>
-        <div class="search" role="search">
-          <span class="search-icon" aria-hidden="true">⌕</span>
-          <input id="search" type="search" placeholder="Busca una película o serie..." autocomplete="off" aria-label="Buscar películas y series">
-          <button id="searchBtn" type="button">Buscar <span aria-hidden="true">→</span></button>
-        </div>
-        <div class="hero-footnote"><span aria-hidden="true">✦</span> Tu catálogo, en todos tus dispositivos</div>
-      </div>
-      <div class="hero-orbit hero-orbit-one" aria-hidden="true"></div>
-      <div class="hero-orbit hero-orbit-two" aria-hidden="true"></div>
-    </section>
-
     <section class="catalog-section" aria-labelledby="catalog-title">
       <div class="section-heading">
         <div>
@@ -61,6 +44,23 @@
       </div>
       <p id="message" role="status" aria-live="polite">Escribe el nombre de una película o serie para comenzar.</p>
       <section id="results" class="catalog-results" aria-label="Resultados del catálogo"></section>
+    </section>
+
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-glow" aria-hidden="true"></div>
+      <div class="hero-content">
+        <span class="hero-label"><span class="live-dot" aria-hidden="true"></span> TU UNIVERSO DE ENTRETENIMIENTO</span>
+        <h1 id="hero-title">Una historia para<br><span>cada momento.</span></h1>
+        <p>Explora películas y series. Encuentra tu próxima historia favorita.</p>
+        <div class="search" role="search">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input id="search" type="search" placeholder="Busca una película o serie..." autocomplete="off" aria-label="Buscar películas y series">
+          <button id="searchBtn" type="button">Buscar <span aria-hidden="true">→</span></button>
+        </div>
+        <div class="hero-footnote"><span aria-hidden="true">✦</span> Tu catálogo, en todos tus dispositivos</div>
+      </div>
+      <div class="hero-orbit hero-orbit-one" aria-hidden="true"></div>
+      <div class="hero-orbit hero-orbit-two" aria-hidden="true"></div>
     </section>
   </main>
 
