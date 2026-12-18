@@ -62,3 +62,20 @@ Las pruebas SQLite locales también habían pasado:
 ## Siguiente paso seguro
 
 Revisar el binding y el historial de migraciones con Wrangler en entorno local, medir la derivación del PIN en el runtime Workers y diseñar el bootstrap administrativo. No habilitar autenticación ni desplegar hasta completar esas verificaciones.
+
+
+## Aislamiento real de staging (2026-12-18)
+
+Se detectó que el identificador D1 usado por el antiguo staging también estaba configurado en `cloudflare/wrangler.toml` del Worker de producción. Para evitar cualquier riesgo de modificar datos de producción, se creó una base D1 exclusiva:
+
+- Nombre: `micatalogo-staging-db`.
+- ID: `5699e9ff-d841-4a31-9101-692a3699fc0b`.
+- Región primaria: WNAM.
+- El Worker `micatalogo-staging` ahora usa exclusivamente esta base en `cloudflare/staging/wrangler.toml`.
+- El Worker de producción `micatalogo-api` conserva su configuración anterior; no se cambió.
+
+Se aplicaron en la nueva base aislada las migraciones 0001, 0002 y 0003. La migración 0003 crea `device_adaptive_profiles`.
+
+La prueba de aislamiento creó dos dispositivos temporales autorizados (móvil y TV), guardó preferencias distintas para cada uno y verificó que ambas filas conservaran sus valores. Luego eliminó el usuario de prueba y confirmó cero filas temporales restantes.
+
+**Importante:** los resultados históricos de esta sección sobre la base `b330d1dd-a769-4fdf-b120-d1d8b45feb2b` corresponden a la base anterior y no deben interpretarse como una garantía de aislamiento respecto a producción. Las pruebas nuevas de staging deben ejecutarse únicamente contra `micatalogo-staging-db`.
