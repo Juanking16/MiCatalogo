@@ -16,6 +16,9 @@ const runScrypt = (password, salt, options) => new Promise((resolve, reject) => 
 });
 
 const SCRYPT_PROFILES = Object.freeze({
+  "experimental-8MiB": { N: 8192, r: 8, p: 1 },
+  "experimental-4MiB": { N: 4096, r: 8, p: 1 },
+  "experimental-2MiB": { N: 2048, r: 8, p: 1 },
   "baseline-16MiB": { N: 16384, r: 8, p: 1 },
   "owasp-16MiB": { N: 16384, r: 8, p: 5 },
   "baseline-32MiB": { N: 32768, r: 8, p: 1 },
@@ -89,7 +92,7 @@ export default {
         return reply({
           error: "invalid_profile",
           allowedProfiles: Object.keys(SCRYPT_PROFILES),
-          usage: "POST /_staging/scrypt-benchmark?profile=baseline-16MiB"
+          usage: "POST /_staging/scrypt-benchmark?profile=experimental-8MiB"
         }, 400);
       }
 
