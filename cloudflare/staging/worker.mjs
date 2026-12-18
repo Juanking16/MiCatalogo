@@ -97,7 +97,19 @@ export default {
       }
 
       const options = { ...config, maxmem: 64 * 1024 * 1024 };
+      const requestId = request.headers.get("cf-ray") ?? crypto.randomUUID();
       const started = performance.now();
+
+      const timing = () => {
+        const elapsedMs = performance.now() - started;
+        return {
+          elapsedMs: Number(elapsedMs.toFixed(3)),
+          elapsedUs: Number((elapsedMs * 1000).toFixed(1)),
+          timingMetric: "wall_clock_elapsed",
+          cpuTimeMs: null,
+          timingNote: "Elapsed wall-clock time, not Worker CPU time. CPU time must be read from Cloudflare invocation metrics."
+        };
+      };
 
       try {
         const key = await runScrypt(
@@ -110,12 +122,13 @@ export default {
           worker: "micatalogo-staging",
           algorithm: "scrypt",
           purpose: "single-derivation benchmark; ephemeral test inputs; no credentials or results stored",
+          requestId,
           profile,
           N: config.N,
           r: config.r,
           p: config.p,
           estimatedMemoryMiB: Math.round((128 * config.N * config.r) / (1024 * 1024)),
-          elapsedMs: Number((performance.now() - started).toFixed(2)),
+          ...timing(),
           outputBytes: key.byteLength,
           derivations: 1,
           status: "ok"
@@ -124,11 +137,12 @@ export default {
         return reply({
           worker: "micatalogo-staging",
           algorithm: "scrypt",
+          requestId,
           profile,
           N: config.N,
           r: config.r,
           p: config.p,
-          elapsedMs: Number((performance.now() - started).toFixed(2)),
+          ...timing(),
           derivations: 1,
           status: "error",
           error: String(error).slice(0, 200)
