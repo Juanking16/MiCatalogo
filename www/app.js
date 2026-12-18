@@ -398,7 +398,6 @@ function createSeriesControls(container, item) {
 }
 
 document.querySelector(".brand").addEventListener("click", event => { event.preventDefault(); showHome(); });
-document.querySelector(".nav-link[href=\"#main-content\"]").addEventListener("click", event => { event.preventDefault(); showHome(); });
 document.getElementById("searchBtn").addEventListener("click", searchMovies);
 document.getElementById("search").addEventListener("keydown", event => {
   if (event.key === "Enter") searchMovies();
