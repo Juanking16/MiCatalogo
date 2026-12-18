@@ -166,6 +166,18 @@ async function loadGenre(genreId, genreName) {
   }
 }
 
+
+function showHome() {
+  currentItems = [];
+  activeFilter = "all";
+  results.replaceChildren();
+  discovery.hidden = false;
+  discoveryVisible = true;
+  message.textContent = "Explora tendencias, películas populares y series.";
+  loadDiscovery();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
 async function searchMovies() {
   const query = document.getElementById("search").value.trim();
   if (query.length < 2) {
@@ -338,6 +350,8 @@ function createSeriesControls(container, item) {
   container.appendChild(section);
 }
 
+document.querySelector(".brand").addEventListener("click", event => { event.preventDefault(); showHome(); });
+document.querySelector(".nav-link[href=\"#main-content\"]").addEventListener("click", event => { event.preventDefault(); showHome(); });
 document.getElementById("searchBtn").addEventListener("click", searchMovies);
 document.getElementById("search").addEventListener("keydown", event => {
   if (event.key === "Enter") searchMovies();
