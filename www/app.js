@@ -3,6 +3,8 @@
 const API = window.APP_CONFIG.API_BASE_URL.replace(/\/$/, "");
 const FACILITOPLAY = "https://facilitoplay.com";
 const results = document.getElementById("results");
+const discovery = document.getElementById("discovery-catalog");
+let discoveryVisible = true;
 const message = document.getElementById("message");
 const modal = document.getElementById("detail-modal");
 const modalContent = document.getElementById("modal-content");
@@ -79,6 +81,91 @@ function createCard(item) {
   return card;
 }
 
+
+function createShelf(title, items, eyebrow = "") {
+  const shelf = el("section", "catalog-shelf discovery-shelf");
+  const heading = el("div", "shelf-heading");
+  const titleWrap = el("div", "shelf-title-wrap");
+  if (eyebrow) titleWrap.appendChild(el("span", "shelf-eyebrow", eyebrow));
+  titleWrap.appendChild(el("h3", "", title));
+  heading.append(titleWrap, el("span", "shelf-count", String(items.length)));
+  const rail = el("div", "movie-rail");
+  items.forEach(item => rail.appendChild(createCard(item)));
+  shelf.append(heading, rail);
+  return shelf;
+}
+
+async function apiGet(path) {
+  const response = await fetch(`${API}${path}`);
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new Error(body.message || body.error || "Error de catálogo");
+  }
+  return response.json();
+}
+
+async function loadDiscovery() {
+  if (!discovery) return;
+  discovery.hidden = false;
+  discovery.replaceChildren(el("p", "discovery-loading", "Cargando tendencias y recomendaciones…"));
+  try {
+    const requests = await Promise.all([
+      apiGet("/api/catalogo?type=movie&category=trending"),
+      apiGet("/api/catalogo?type=movie&category=popular"),
+      apiGet("/api/catalogo?type=movie&category=top_rated"),
+      apiGet("/api/catalogo?type=tv&category=trending"),
+      apiGet("/api/catalogo?type=tv&category=popular"),
+      apiGet("/api/generos?type=movie")
+    ]);
+    discovery.replaceChildren();
+    const definitions = [
+      ["Tendencias de películas", requests[0].results, "LO MÁS VISTO ESTA SEMANA"],
+      ["Películas populares", requests[1].results, "PARA DESCUBRIR"],
+      ["Las mejor valoradas", requests[2].results, "FAVORITAS DEL PÚBLICO"],
+      ["Series en tendencia", requests[3].results, "NO TE PIERDAS"],
+      ["Series populares", requests[4].results, "UN CAPÍTULO MÁS"]
+    ];
+    definitions.forEach(([title, items, eyebrow]) => {
+      if (items?.length) discovery.appendChild(createShelf(title, items, eyebrow));
+    });
+
+    const genres = (requests[5].genres || []).filter(genre => genre.name && genre.id).slice(0, 12);
+    if (genres.length) {
+      const genreSection = el("section", "genre-section");
+      genreSection.append(el("span", "shelf-eyebrow", "EXPLORA POR CATEGORÍA"), el("h3", "", "¿Qué te apetece ver?"));
+      const chips = el("div", "genre-chips");
+      genres.forEach(genre => {
+        const button = el("button", "genre-chip", genre.name);
+        button.type = "button";
+        button.addEventListener("click", () => loadGenre(genre.id, genre.name));
+        chips.appendChild(button);
+      });
+      genreSection.appendChild(chips);
+      discovery.appendChild(genreSection);
+    }
+    message.textContent = "Catálogos actualizados desde TMDB.";
+  } catch (error) {
+    discovery.replaceChildren(el("p", "discovery-error", error.message.includes("tmdb_not_configured")
+      ? "El catálogo de descubrimiento necesita configurar TMDB en el Worker de staging."
+      : "No se pudieron cargar los catálogos. Puedes intentar una búsqueda."));
+    message.textContent = "Servicio de catálogos temporalmente no disponible.";
+  }
+}
+
+async function loadGenre(genreId, genreName) {
+  discovery.hidden = false;
+  discovery.replaceChildren(el("p", "discovery-loading", `Cargando películas de ${genreName}…`));
+  results.replaceChildren();
+  currentItems = [];
+  try {
+    const data = await apiGet(`/api/catalogo?type=movie&category=genre&genre=${encodeURIComponent(genreId)}`);
+    discovery.replaceChildren(createShelf(`Películas de ${genreName}`, data.results || [], "EXPLORA ESTE GÉNERO"));
+    message.textContent = `${data.results?.length || 0} títulos encontrados en ${genreName}.`;
+  } catch {
+    discovery.replaceChildren(el("p", "discovery-error", "No se pudo cargar este género."));
+  }
+}
+
 async function searchMovies() {
   const query = document.getElementById("search").value.trim();
   if (query.length < 2) {
@@ -87,6 +174,8 @@ async function searchMovies() {
   }
 
   message.textContent = "Buscando contenido...";
+  discovery.hidden = true;
+  discoveryVisible = false;
   results.replaceChildren();
   currentItems = [];
 
@@ -268,3 +357,5 @@ modal.querySelectorAll("[data-close-modal]").forEach(node => node.addEventListen
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") closeModal();
 });
+
+loadDiscovery();
