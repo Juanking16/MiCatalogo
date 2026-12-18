@@ -1,3 +1,4 @@
+
 const API = window.APP_CONFIG.API_BASE_URL.replace(/\/$/, "");
 const FACILITOPLAY = "https://facilitoplay.com";
 
@@ -19,8 +20,11 @@ function facilitoplayUrl(tipo, id, temporada = 1, episodio = 1) {
 }
 
 function crearReproductor(contenedor, tipo, id, temporada, episodio, titulo) {
+  const oldPlayer = contenedor.querySelector(".player-section");
+  if (oldPlayer) oldPlayer.remove();
+
   const player = crearElemento("div", "player-section");
-  const heading = crearElemento("h3", "", "Reproduciendo: " + titulo);
+  const heading = crearElemento("h3", "", "▶ " + titulo);
 
   const frameBox = crearElemento("div", "player-frame");
   const iframe = document.createElement("iframe");
@@ -29,11 +33,12 @@ function crearReproductor(contenedor, tipo, id, temporada, episodio, titulo) {
   iframe.title = titulo;
   iframe.allow = "autoplay; fullscreen; picture-in-picture";
   iframe.allowFullscreen = true;
-  iframe.referrerPolicy = "strict-origin-when-cross-origin";
+  iframe.loading = "lazy";
 
   frameBox.appendChild(iframe);
 
-  const close = crearElemento("button", "player-close", "Cerrar reproductor");
+  const close = crearElemento("button", "player-close", "✕ Cerrar reproductor");
+
   close.onclick = () => {
     iframe.src = "about:blank";
     player.remove();
@@ -45,14 +50,44 @@ function crearReproductor(contenedor, tipo, id, temporada, episodio, titulo) {
   player.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+function crearTarjeta(item) {
+  const card = crearElemento("article", "movie");
+
+  const img = document.createElement("img");
+  img.src = item.poster || "";
+  img.alt = item.title || "Póster";
+  img.loading = "lazy";
+
+  img.onerror = () => {
+    img.style.visibility = "hidden";
+  };
+
+  const type = crearElemento(
+    "p",
+    "movie-type",
+    item.type === "tv" ? "SERIE" : "PELÍCULA"
+  );
+
+  const title = crearElemento("h3", "", item.title);
+
+  const button = crearElemento("button", "", "Ver detalles");
+
+  button.onclick = () => showDetails(item.id, item.type);
+
+  card.append(img, type, title, button);
+
+  return card;
+}
+
 async function searchMovies() {
   const query = document.getElementById("search").value.trim();
+
   if (query.length < 2) {
     message.textContent = "Escribe al menos 2 caracteres.";
     return;
   }
 
-  message.textContent = "Buscando películas y series...";
+  message.textContent = "Buscando contenido...";
   results.innerHTML = "";
   details.innerHTML = "";
 
@@ -61,40 +96,27 @@ async function searchMovies() {
       `${API}/api/buscar?q=${encodeURIComponent(query)}`
     );
 
-    if (!response.ok) throw new Error();
+    if (!response.ok) throw new Error("Error de búsqueda");
 
     const data = await response.json();
 
-    if (!data.results?.length) {
-      message.textContent = "No encontramos resultados.";
+    if (!data.results || !data.results.length) {
+      message.textContent = "No encontramos resultados. Intenta con otro título.";
       return;
     }
 
     message.textContent = `${data.results.length} resultados encontrados`;
 
+    const fragment = document.createDocumentFragment();
+
     data.results.forEach(item => {
-      const card = crearElemento("article", "movie");
-
-      const img = document.createElement("img");
-      img.src = item.poster || "";
-      img.alt = item.title;
-      img.loading = "lazy";
-
-      const title = crearElemento("h3", "", item.title);
-      const type = crearElemento(
-        "p",
-        "movie-type",
-        item.type === "tv" ? "SERIE" : "PELÍCULA"
-      );
-
-      const button = crearElemento("button", "", "Ver detalles");
-      button.onclick = () => showDetails(item.id, item.type);
-
-      card.append(img, type, title, button);
-      results.appendChild(card);
+      fragment.appendChild(crearTarjeta(item));
     });
-  } catch {
-    message.textContent = "No se pudo conectar con el servidor.";
+
+    results.appendChild(fragment);
+
+  } catch (error) {
+    message.textContent = "No se pudo conectar. Comprueba tu conexión a internet.";
   }
 }
 
@@ -107,42 +129,69 @@ async function showDetails(id, type) {
       `${API}/api/detalle?id=${encodeURIComponent(id)}&type=${type}`
     );
 
-    if (!response.ok) throw new Error();
+    if (!response.ok) throw new Error("Error al cargar detalles");
 
     const item = await response.json();
 
     details.innerHTML = "";
 
+    const poster = document.createElement("img");
+    poster.className = "detail-poster";
+    poster.src = item.poster || "";
+    poster.alt = item.title || "Póster";
+
+    const info = crearElemento("div", "detail-info");
+
+    const category = crearElemento(
+      "span",
+      "movie-type",
+      type === "tv" ? "SERIE" : "PELÍCULA"
+    );
+
     const title = crearElemento("h2", "", item.title);
+
     const overview = crearElemento(
       "p",
       "description",
-      item.overview || "Sin descripción disponible."
+      item.overview || "No hay descripción disponible."
     );
 
-    details.append(title, overview);
+    info.append(category, title, overview);
+
+    details.append(poster, info);
 
     if (type === "movie") {
-      const play = crearElemento("button", "play-button", "▶ Reproducir película");
+      const play = crearElemento(
+        "button",
+        "play-button",
+        "▶ Reproducir película"
+      );
 
       play.onclick = () => {
-        const oldPlayer = details.querySelector(".player-section");
-        if (oldPlayer) oldPlayer.remove();
-
-        crearReproductor(details, "movie", id, 1, 1, item.title);
+        crearReproductor(
+          details,
+          "movie",
+          id,
+          1,
+          1,
+          item.title
+        );
       };
 
-      details.appendChild(play);
+      info.appendChild(play);
     }
 
     if (type === "tv") {
       crearControlesSerie(details, item);
     }
 
-    details.scrollIntoView({ behavior: "smooth", block: "start" });
+    details.scrollIntoView({
+      behavior: "smooth",
+      block: "start"
+    });
 
-  } catch {
-    details.textContent = "No se pudieron cargar los detalles.";
+  } catch (error) {
+    details.textContent = "No se pudieron cargar los detalles. Intenta nuevamente.";
   }
 }
 
@@ -157,54 +206,64 @@ function crearControlesSerie(contenedor, item) {
   }
 
   const section = crearElemento("div", "series-controls");
+
   const heading = crearElemento("h3", "", "Selecciona tu episodio");
 
   const seasonLabel = crearElemento("label", "", "Temporada");
+
   const seasonSelect = document.createElement("select");
 
   const episodeLabel = crearElemento("label", "", "Episodio");
+
   const episodeSelect = document.createElement("select");
 
-  const play = crearElemento("button", "play-button", "▶ Reproducir episodio");
+  const play = crearElemento(
+    "button",
+    "play-button",
+    "▶ Reproducir episodio"
+  );
+
+  seasons.forEach(season => {
+    const option = document.createElement("option");
+
+    option.value = season.number;
+    option.textContent = season.name || `Temporada ${season.number}`;
+
+    seasonSelect.appendChild(option);
+  });
 
   function cargarEpisodios() {
     episodeSelect.innerHTML = "";
 
     const selectedSeason = seasons.find(
-      s => String(s.number) === seasonSelect.value
+      season => String(season.number) === seasonSelect.value
     );
 
     const count = selectedSeason?.episodes || 0;
-
-    for (let i = 1; i <= count; i++) {
-      const option = document.createElement("option");
-      option.value = i;
-      option.textContent = `Episodio ${i}`;
-      episodeSelect.appendChild(option);
-    }
 
     if (count === 0) {
       const option = document.createElement("option");
       option.value = "1";
       option.textContent = "Episodio 1";
       episodeSelect.appendChild(option);
+      return;
+    }
+
+    for (let i = 1; i <= count; i++) {
+      const option = document.createElement("option");
+
+      option.value = i;
+      option.textContent = `Episodio ${i}`;
+
+      episodeSelect.appendChild(option);
     }
   }
 
-  seasons.forEach(season => {
-    const option = document.createElement("option");
-    option.value = season.number;
-    option.textContent = season.name || `Temporada ${season.number}`;
-    seasonSelect.appendChild(option);
-  });
-
   seasonSelect.addEventListener("change", cargarEpisodios);
+
   cargarEpisodios();
 
   play.onclick = () => {
-    const oldPlayer = contenedor.querySelector(".player-section");
-    if (oldPlayer) oldPlayer.remove();
-
     crearReproductor(
       contenedor,
       "tv",

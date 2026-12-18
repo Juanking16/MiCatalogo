@@ -1,32 +1,67 @@
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#090b12">
+  <meta name="theme-color" content="#090711">
   <title>MiCatalogo</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header>
-    <h1>Mi<span>Catalogo</span></h1>
-    <p>Películas y series en un solo lugar</p>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-icon">M</span>
+      <h1>Mi<span>Catalogo</span></h1>
+    </div>
+    <span class="topbar-tag">TU CINE EN CASA</span>
   </header>
 
   <main>
-    <section class="search">
-      <input id="search" placeholder="Buscar películas o series...">
-      <button id="searchBtn">Buscar</button>
+    <section class="hero">
+      <div class="hero-content">
+        <span class="hero-label">BIENVENIDO A MICATALOGO</span>
+        <h2>Todo tu entretenimiento<br><span>en un solo lugar.</span></h2>
+        <p>Descubre películas y series para disfrutar cuando quieras.</p>
+
+        <div class="search">
+          <input
+            id="search"
+            type="search"
+            placeholder="¿Qué quieres ver hoy?"
+            autocomplete="off"
+          >
+          <button id="searchBtn">Buscar</button>
+        </div>
+      </div>
     </section>
 
-    <p id="message">Bienvenido a MiCatalogo.</p>
-    <section id="results" class="grid"></section>
-    <section id="details"></section>
+    <section class="catalog-section">
+      <div class="section-heading">
+        <div>
+          <span class="section-kicker">EXPLORA</span>
+          <h2>Descubre contenido</h2>
+        </div>
+        <span class="section-decoration">✦</span>
+      </div>
+
+      <p id="message">Busca tus películas y series favoritas.</p>
+
+      <section id="results" class="grid"></section>
+
+      <section id="details"></section>
+    </section>
   </main>
 
-  <footer>MiCatalogo · Tu entretenimiento</footer>
+  <footer>
+    <div class="footer-brand">Mi<span>Catalogo</span></div>
+    <p>Tu entretenimiento, a tu manera.</p>
+    <small>© MiCatalogo</small>
+  </footer>
 
   <script src="config.js"></script>
   <script src="app.js"></script>
+
 </body>
 </html>
