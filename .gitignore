@@ -1,0 +1,7 @@
+node_modules
+android
+.env
+.dev.vars
+.wrangler
+*.jks
+*.keystore
