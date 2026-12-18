@@ -13,5 +13,5 @@ enabled = true
 
 [[d1_databases]]
 binding = "DB"
-database_name = "micatalogo-db"
-database_id = "b330d1dd-a769-4fdf-b120-d1d8b45feb2b"
+database_name = "micatalogo-staging-db"
+database_id = "5699e9ff-d841-4a31-9101-692a3699fc0b"
