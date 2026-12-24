@@ -20,7 +20,10 @@ repositories {
 }
 
 dependencies {
-    implementation 'org.mozilla.geckoview:geckoview-arm64-v8a:149.0.20260330092855'
+    implementation('org.mozilla.geckoview:geckoview-arm64-v8a:149.0.20260330092855') {
+        // MiCatalogo no utiliza la integración opcional con ExoPlayer.
+        exclude group: 'org.mozilla.geckoview', module: 'geckoview-exoplayer2'
+    }
 }
 """
 gradle.write_text(text, encoding="utf-8")
