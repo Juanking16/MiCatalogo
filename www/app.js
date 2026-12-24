@@ -42,7 +42,9 @@ function crearReproductor(contenedor, tipo, id, temporada, episodio, titulo) {
 
   iframe.src = facilitoplayUrl(tipo, id, temporada, episodio);
   iframe.title = titulo;
-  iframe.allow = "autoplay; fullscreen; picture-in-picture";
+  iframe.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
+  iframe.setAttribute("playsinline", "");
+  iframe.setAttribute("webkit-playsinline", "");
   iframe.allowFullscreen = true;
   iframe.loading = "eager";
 
@@ -106,6 +108,24 @@ function crearReproductor(contenedor, tipo, id, temporada, episodio, titulo) {
 
   frameBox.appendChild(iframe);
 
+  const geckoButton = crearElemento("button", "play-button", "Abrir con motor alternativo (GeckoView)");
+  geckoButton.type = "button";
+  geckoButton.onclick = async () => {
+    const gecko = window.Capacitor?.Plugins?.GeckoPlayer;
+    if (!gecko || typeof gecko.open !== "function") {
+      status.textContent = "GeckoView solo está disponible en el APK Android actualizado."; return;
+    }
+    geckoButton.disabled = true;
+    status.textContent = "Abriendo motor GeckoView...";
+    try {
+      await gecko.open({ url: iframe.src, title: titulo });
+      status.textContent = "Reproductor abierto en GeckoView."; 
+    } catch (error) {
+      status.textContent = "No se pudo abrir GeckoView: " + (error?.message || "error nativo");
+      geckoButton.disabled = false;
+    }
+  };
+
   const close = crearElemento("button", "player-close", "✕ Cerrar reproductor");
 
   close.onclick = () => {
@@ -114,7 +134,7 @@ function crearReproductor(contenedor, tipo, id, temporada, episodio, titulo) {
     player.remove();
   };
 
-  player.append(heading, status, frameBox, close);
+  player.append(heading, status, frameBox, geckoButton, close);
   contenedor.appendChild(player);
 
   player.scrollIntoView({ behavior: "smooth", block: "start" });
