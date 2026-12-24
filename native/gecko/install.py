@@ -20,7 +20,7 @@ repositories {
 }
 
 dependencies {
-    implementation 'org.mozilla.geckoview:geckoview-arm64-v8a:162.0.20261218144139'
+    implementation 'org.mozilla.geckoview:geckoview-arm64-v8a:149.0.20260330092855'
 }
 """
 gradle.write_text(text, encoding="utf-8")
