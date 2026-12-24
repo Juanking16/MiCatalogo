@@ -39,15 +39,6 @@ public class GeckoPlayerActivity extends Activity {
     }
 
     @Override
-    public void onBackPressed() {
-        if (session != null && session.getAccessibilityNodeProvider() != null) {
-            // Back is handled by Android when Gecko has no navigable history.
-        }
-        finish();
-        super.onBackPressed();
-    }
-
-    @Override
     protected void onDestroy() {
         if (geckoView != null) geckoView.releaseSession();
         if (session != null) session.close();
