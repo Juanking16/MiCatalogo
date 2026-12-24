@@ -33,7 +33,6 @@ activity = """
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:exported="false"
             android:screenOrientation="sensor"
-            android:theme="@style/AppTheme"
             android:hardwareAccelerated="true" />
 """
 if ".GeckoPlayerActivity" not in text:
