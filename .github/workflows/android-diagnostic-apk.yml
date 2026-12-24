@@ -53,6 +53,9 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
+      - name: Install GeckoView native fallback
+        run: python3 native/gecko/install.py
+
       - name: Build debug APK
         working-directory: android
         run: |
