@@ -30,7 +30,7 @@ text = manifest.read_text(encoding="utf-8")
 if 'xmlns:tools=' not in text:
     text = text.replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" ', 1)
 if 'tools:overrideLibrary="org.mozilla.geckoview"' not in text:
-    text = text.replace('<application', '<uses-sdk tools:overrideLibrary="org.mozilla.geckoview" />\\n    <application', 1)
+    text = text.replace('<application', '<uses-sdk tools:overrideLibrary="org.mozilla.geckoview" />\n    <application', 1)
 activity = """
         <activity
             android:name=".GeckoPlayerActivity"
