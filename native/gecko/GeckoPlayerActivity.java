@@ -2,6 +2,7 @@ package com.juanking16.micatalogo;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.os.Build;
 import android.view.View;
 import android.view.WindowManager;
 import org.mozilla.geckoview.GeckoRuntime;
@@ -16,6 +17,7 @@ public class GeckoPlayerActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (Build.VERSION.SDK_INT < 26) { finish(); return; }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         String url = getIntent().getStringExtra("url");
         if (url == null || !(url.startsWith("https://") || url.startsWith("http://"))) {
