@@ -39,7 +39,7 @@ export default {
         return json({ error: "Parámetros incorrectos" }, 400);
       }
 
-      endpoint = `${type}/${encodeURIComponent(id)}?language=es-ES`;
+      endpoint = `${type}/${encodeURIComponent(id)}?language=es-ES&append_to_response=external_ids`;
     } else {
       return json({ error: "Ruta no encontrada" }, 404);
     }
@@ -77,6 +77,7 @@ export default {
 
     return json({
       id: data.id,
+      imdb_id: data.external_ids?.imdb_id || null,
       type: url.searchParams.get("type"),
       title: data.title || data.name,
       overview: data.overview,
