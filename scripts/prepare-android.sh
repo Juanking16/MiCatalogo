@@ -72,7 +72,8 @@ public class GeckoPlayerPlugin extends Plugin {
     @PluginMethod
     public void open(PluginCall call) {
         String url = call.getString("url");
-        String title = call.getString("title", "MiCatalogo");
+        String title = call.getString("title");
+        if (title == null || title.isEmpty()) title = "MiCatalogo";
 
         if (url == null || !(url.startsWith("https://") || url.startsWith("http://"))) {
             call.reject("URL no válida");
