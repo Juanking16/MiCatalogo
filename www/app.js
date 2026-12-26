@@ -88,11 +88,28 @@ function crearReproductor(contenedor, tipo, id, temporada, episodio, titulo, imd
   player.append(heading, providerControls, frameBox, close);
   contenedor.appendChild(player);
 
+  // Diagnóstico temporal: muestra la URL real y permite probarla fuera del WebView.
+  const diagnostic = crearElemento("div", "player-diagnostic");
+  diagnostic.style.cssText = "font-size:12px;overflow-wrap:anywhere;padding:8px;color:#bbb;";
+  const diagnosticUrl = crearElemento("p", "", "");
+  const openExternal = crearElemento("button", "player-close", "Probar en navegador");
+  openExternal.style.marginTop = "6px";
+  openExternal.onclick = () => {
+    if (iframe.src && iframe.src !== "about:blank") window.open(iframe.src, "_system");
+  };
+  diagnostic.append(diagnosticUrl, openExternal);
+  player.insertBefore(diagnostic, close);
+
   // Asignar la URL después de insertar el iframe en el DOM mejora la carga en WebView.
   function cargarProveedor() {
-    iframe.src = providerUrl(
+    const url = providerUrl(
       providerSelect.value, tipo, id, temporada, episodio, imdbId
     );
+    iframe.src = url;
+    diagnosticUrl.textContent = providerSelect.value === "unlimplay"
+      ? "URL UnLimPlay: " + url
+      : "";
+    diagnostic.style.display = providerSelect.value === "unlimplay" ? "block" : "none";
   }
 
   providerSelect.addEventListener("change", cargarProveedor);
