@@ -88,28 +88,29 @@ function crearReproductor(contenedor, tipo, id, temporada, episodio, titulo, imd
   player.append(heading, providerControls, frameBox, close);
   contenedor.appendChild(player);
 
-  // Diagnóstico temporal: muestra la URL real y permite probarla fuera del WebView.
-  const diagnostic = crearElemento("div", "player-diagnostic");
-  diagnostic.style.cssText = "font-size:12px;overflow-wrap:anywhere;padding:8px;color:#bbb;";
-  const diagnosticUrl = crearElemento("p", "", "");
-  const openExternal = crearElemento("button", "player-close", "Probar en navegador");
-  openExternal.style.marginTop = "6px";
+  // UnLimPlay se reproduce en navegador externo porque su iframe queda negro en WebView.
+  const externalControls = crearElemento("div", "player-diagnostic");
+  externalControls.style.cssText = "padding:8px;";
+  const externalMessage = crearElemento("p", "", "UnLimPlay se abrirá en el navegador para reproducir el contenido.");
+  const openExternal = crearElemento("button", "play-button", "▶ Abrir UnLimPlay");
+  let externalUrl = "";
   openExternal.onclick = () => {
-    if (iframe.src && iframe.src !== "about:blank") window.open(iframe.src, "_system");
+    if (externalUrl) window.open(externalUrl, "_system");
   };
-  diagnostic.append(diagnosticUrl, openExternal);
-  player.insertBefore(diagnostic, close);
+  externalControls.append(externalMessage, openExternal);
+  player.insertBefore(externalControls, close);
 
-  // Asignar la URL después de insertar el iframe en el DOM mejora la carga en WebView.
+  // Los demás proveedores siguen reproduciéndose dentro de MiCatalogo.
   function cargarProveedor() {
+    const isExternal = providerSelect.value === "unlimplay";
     const url = providerUrl(
       providerSelect.value, tipo, id, temporada, episodio, imdbId
     );
-    iframe.src = url;
-    diagnosticUrl.textContent = providerSelect.value === "unlimplay"
-      ? "URL UnLimPlay: " + url
-      : "";
-    diagnostic.style.display = providerSelect.value === "unlimplay" ? "block" : "none";
+
+    externalUrl = isExternal ? url : "";
+    frameBox.style.display = isExternal ? "none" : "block";
+    externalControls.style.display = isExternal ? "block" : "none";
+    iframe.src = isExternal ? "about:blank" : url;
   }
 
   providerSelect.addEventListener("change", cargarProveedor);
