@@ -13,14 +13,34 @@ function crearElemento(tag, className, text) {
   return element;
 }
 
-function playLatinSrcUrl(tipo, id, temporada = 1, episodio = 1) {
+const PROVIDERS = {
+  facilitoplay: "FacilitoPlay (respaldo)",
+  playlatinsrc: "PlayLatinSRC",
+  unlimplay: "UnLimPlay"
+};
+
+function providerUrl(provider, tipo, id, temporada = 1, episodio = 1) {
+  const encodedId = encodeURIComponent(id);
+
+  if (provider === "facilitoplay") {
+    return tipo === "tv"
+      ? `https://facilitoplay.com/e/serie/${encodedId}/${temporada}/${episodio}`
+      : `https://facilitoplay.com/e/pelicula/${encodedId}`;
+  }
+
+  if (provider === "unlimplay") {
+    return tipo === "tv"
+      ? `https://unlimplay.com/f/embed/tv/${encodedId}/${temporada}/${episodio}`
+      : `https://unlimplay.com/f/embed/movie/${encodedId}`;
+  }
+
   const color = "%239147ff";
   const options = "autoplay=1&lang=latino";
 
   // PlayLatinSRC acepta IDs numéricos de TMDB y los convierte a IMDb.
   return tipo === "tv"
-    ? `${PLAYLATINSRC}/custom/serial/${encodeURIComponent(id)}/${temporada}/${episodio}?color=${color}&${options}`
-    : `${PLAYLATINSRC}/custom/movie/${encodeURIComponent(id)}?color=${color}&${options}`;
+    ? `${PLAYLATINSRC}/custom/serial/${encodedId}/${temporada}/${episodio}?color=${color}&${options}`
+    : `${PLAYLATINSRC}/custom/movie/${encodedId}?color=${color}&${options}`;
 }
 
 function crearReproductor(contenedor, tipo, id, temporada, episodio, titulo) {
@@ -30,15 +50,39 @@ function crearReproductor(contenedor, tipo, id, temporada, episodio, titulo) {
   const player = crearElemento("div", "player-section");
   const heading = crearElemento("h3", "", "▶ " + titulo);
 
+  const providerControls = crearElemento("div", "provider-controls");
+  const providerLabel = crearElemento("label", "", "Reproductor");
+  const providerSelect = document.createElement("select");
+  providerSelect.setAttribute("aria-label", "Seleccionar reproductor");
+
+  Object.entries(PROVIDERS).forEach(([value, label]) => {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    providerSelect.appendChild(option);
+  });
+
+  // PlayLatinSRC queda como opción inicial; FacilitoPlay se conserva como respaldo.
+  providerSelect.value = "playlatinsrc";
+
   const frameBox = crearElemento("div", "player-frame");
   const iframe = document.createElement("iframe");
 
-  iframe.src = playLatinSrcUrl(tipo, id, temporada, episodio);
+  function cargarProveedor() {
+    iframe.src = providerUrl(
+      providerSelect.value, tipo, id, temporada, episodio
+    );
+  }
+
+  providerSelect.addEventListener("change", cargarProveedor);
+  cargarProveedor();
+
   iframe.title = titulo;
-  iframe.allow = "autoplay; fullscreen; picture-in-picture";
+  iframe.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
   iframe.allowFullscreen = true;
   iframe.loading = "lazy";
 
+  providerControls.append(providerLabel, providerSelect);
   frameBox.appendChild(iframe);
 
   const close = crearElemento("button", "player-close", "✕ Cerrar reproductor");
@@ -48,7 +92,7 @@ function crearReproductor(contenedor, tipo, id, temporada, episodio, titulo) {
     player.remove();
   };
 
-  player.append(heading, frameBox, close);
+  player.append(heading, providerControls, frameBox, close);
   contenedor.appendChild(player);
 
   player.scrollIntoView({ behavior: "smooth", block: "start" });
