@@ -68,19 +68,11 @@ function crearReproductor(contenedor, tipo, id, temporada, episodio, titulo) {
   const frameBox = crearElemento("div", "player-frame");
   const iframe = document.createElement("iframe");
 
-  function cargarProveedor() {
-    iframe.src = providerUrl(
-      providerSelect.value, tipo, id, temporada, episodio
-    );
-  }
-
-  providerSelect.addEventListener("change", cargarProveedor);
-  cargarProveedor();
-
   iframe.title = titulo;
   iframe.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
   iframe.allowFullscreen = true;
-  iframe.loading = "lazy";
+  // En WebView, lazy puede dejar el iframe sin iniciar al abrir el reproductor.
+  iframe.loading = "eager";
 
   providerControls.append(providerLabel, providerSelect);
   frameBox.appendChild(iframe);
@@ -94,6 +86,16 @@ function crearReproductor(contenedor, tipo, id, temporada, episodio, titulo) {
 
   player.append(heading, providerControls, frameBox, close);
   contenedor.appendChild(player);
+
+  // Asignar la URL después de insertar el iframe en el DOM mejora la carga en WebView.
+  function cargarProveedor() {
+    iframe.src = providerUrl(
+      providerSelect.value, tipo, id, temporada, episodio
+    );
+  }
+
+  providerSelect.addEventListener("change", cargarProveedor);
+  cargarProveedor();
 
   player.scrollIntoView({ behavior: "smooth", block: "start" });
 }
