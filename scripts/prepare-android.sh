@@ -1,0 +1,203 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+APP_PACKAGE="com.juanking16.micatalogo"
+JAVA_DIR="android/app/src/main/java/com/juanking16/micatalogo"
+mkdir -p "$JAVA_DIR"
+
+python3 - <<'PY'
+from pathlib import Path
+import re
+
+settings = Path("android/settings.gradle")
+text = settings.read_text()
+if "maven.mozilla.org/maven2" not in text:
+    if "mavenCentral()" not in text:
+        raise SystemExit("No se encontró mavenCentral() en android/settings.gradle")
+    text = text.replace(
+        "mavenCentral()",
+        'mavenCentral()\n        maven { url "https://maven.mozilla.org/maven2/" }',
+        1
+    )
+settings.write_text(text)
+
+app_gradle = Path("android/app/build.gradle")
+text = app_gradle.read_text()
+dependency = 'implementation "org.mozilla.geckoview:geckoview:162.0.20261218144139"'
+if dependency not in text:
+    match = re.search(r"dependencies\\s*\\{", text)
+    if not match:
+        raise SystemExit("No se encontró dependencies {} en android/app/build.gradle")
+    text = text[:match.end()] + "\\n    " + dependency + text[match.end():]
+
+compile_block = """compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }"""
+if re.search(r"compileOptions\\s*\\{.*?\\}", text, re.S):
+    text = re.sub(r"compileOptions\\s*\\{.*?\\}", compile_block, text, count=1, flags=re.S)
+else:
+    match = re.search(r"android\\s*\\{", text)
+    if not match:
+        raise SystemExit("No se encontró android {} en android/app/build.gradle")
+    text = text[:match.end()] + "\\n    " + compile_block + text[match.end():]
+app_gradle.write_text(text)
+
+manifest = Path("android/app/src/main/AndroidManifest.xml")
+text = manifest.read_text()
+activity = '''        <activity
+            android:name=".GeckoPlayerActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
+            android:exported="false"
+            android:hardwareAccelerated="true"
+            android:screenOrientation="sensorLandscape" />'''
+if ".GeckoPlayerActivity" not in text:
+    text = text.replace("</application>", activity + "\\n    </application>")
+if 'android.permission.INTERNET' not in text:
+    text = text.replace("<application", '<uses-permission android:name="android.permission.INTERNET" />\\n    <application', 1)
+manifest.write_text(text)
+PY
+
+cat > "$JAVA_DIR/GeckoPlayerPlugin.java" <<'JAVA'
+package com.juanking16.micatalogo;
+
+import android.content.Intent;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+@CapacitorPlugin(name = "GeckoPlayer")
+public class GeckoPlayerPlugin extends Plugin {
+    @PluginMethod
+    public void open(PluginCall call) {
+        String url = call.getString("url");
+        String title = call.getString("title", "MiCatalogo");
+
+        if (url == null || !(url.startsWith("https://") || url.startsWith("http://"))) {
+            call.reject("URL no válida");
+            return;
+        }
+
+        getActivity().runOnUiThread(() -> {
+            Intent intent = new Intent(getContext(), GeckoPlayerActivity.class);
+            intent.putExtra("url", url);
+            intent.putExtra("title", title);
+            getActivity().startActivity(intent);
+            call.resolve();
+        });
+    }
+}
+JAVA
+
+cat > "$JAVA_DIR/GeckoPlayerActivity.java" <<'JAVA'
+package com.juanking16.micatalogo;
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.graphics.Color;
+import android.graphics.Typeface;
+
+import org.mozilla.geckoview.GeckoRuntime;
+import org.mozilla.geckoview.GeckoSession;
+import org.mozilla.geckoview.GeckoView;
+
+public class GeckoPlayerActivity extends Activity {
+    private static GeckoRuntime runtime;
+    private GeckoSession session;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+        String url = getIntent().getStringExtra("url");
+        String title = getIntent().getStringExtra("title");
+        if (url == null || !(url.startsWith("https://") || url.startsWith("http://"))) {
+            finish();
+            return;
+        }
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Color.BLACK);
+
+        LinearLayout toolbar = new LinearLayout(this);
+        toolbar.setGravity(Gravity.CENTER_VERTICAL);
+        toolbar.setPadding(20, 8, 16, 8);
+        toolbar.setBackgroundColor(Color.rgb(18, 13, 29));
+
+        TextView heading = new TextView(this);
+        heading.setText(title == null ? "MiCatalogo" : title);
+        heading.setTextColor(Color.WHITE);
+        heading.setTextSize(16);
+        heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        heading.setMaxLines(1);
+        LinearLayout.LayoutParams headingParams =
+            new LinearLayout.LayoutParams(0, 48, 1);
+        toolbar.addView(heading, headingParams);
+
+        Button close = new Button(this);
+        close.setText("Cerrar");
+        close.setTextColor(Color.WHITE);
+        close.setOnClickListener(v -> finish());
+        toolbar.addView(close);
+
+        GeckoView geckoView = new GeckoView(this);
+        geckoView.setFocusable(true);
+        geckoView.setFocusableInTouchMode(true);
+
+        root.addView(toolbar, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 56
+        ));
+        root.addView(geckoView, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1
+        ));
+        setContentView(root);
+
+        if (runtime == null) {
+            runtime = GeckoRuntime.create(getApplicationContext());
+        }
+
+        session = new GeckoSession();
+        session.setContentDelegate(new GeckoSession.ContentDelegate() {});
+        session.open(runtime);
+        geckoView.setSession(session);
+        session.loadUri(url);
+
+        geckoView.requestFocus();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (session != null) {
+            session.close();
+            session = null;
+        }
+        super.onDestroy();
+    }
+}
+JAVA
+
+cat > "$JAVA_DIR/MainActivity.java" <<'JAVA'
+package com.juanking16.micatalogo;
+
+import android.os.Bundle;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(GeckoPlayerPlugin.class);
+        super.onCreate(savedInstanceState);
+    }
+}
+JAVA
+
+echo "GeckoView nativo preparado."
