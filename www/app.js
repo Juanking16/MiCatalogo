@@ -19,7 +19,7 @@ function crearReproductor(contenedor, tipo, id, temporada, episodio, titulo, imd
   const status = crearElemento("p", "player-status", "Selecciona un proveedor.");
   status.setAttribute("role", "status");
   status.setAttribute("aria-live", "polite");
-  const providerTitle = titulo.replace(/\\s+- T\\d+ E\\d+$/, "");
+  const providerTitle = titulo.replace(/\s+- T\d+ E\d+$/, "");
   const item = { id, title: providerTitle, imdb_id: imdbId || null };
   const controls = crearElemento("div", "provider-controls");
   const providerLabel = crearElemento("label", "", "Proveedor");
