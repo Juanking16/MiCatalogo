@@ -46,9 +46,9 @@ wrapper.write_text(wrapper_text)
 
 variables = Path("android/variables.gradle")
 variables_text = variables.read_text()
-variables_text, changed = re.subn(r"(compileSdkVersion\\s*=\\s*)36\\b", r"\\g<1>37", variables_text, count=1)
+variables_text, changed = re.subn(r"(compileSdkVersion\s*=\s*)36\b", r"\g<1>37", variables_text, count=1)
 if changed == 0:
-    variables_text, changed = re.subn(r"(compileSdkVersion\\s+)36\\b", r"\\g<1>37", variables_text, count=1)
+    variables_text, changed = re.subn(r"(compileSdkVersion\s+)36\b", r"\\g<1>37", variables_text, count=1)
 if changed == 0:
     raise SystemExit("No se pudo actualizar compileSdkVersion a 37")
 variables.write_text(variables_text)
