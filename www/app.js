@@ -19,8 +19,9 @@ const PROVIDERS = {
   unlimplay: "UnLimPlay"
 };
 
-function providerUrl(provider, tipo, id, temporada = 1, episodio = 1) {
-  const encodedId = encodeURIComponent(id);
+function providerUrl(provider, tipo, id, temporada = 1, episodio = 1, imdbId = null) {
+  const providerId = provider === "unlimplay" && imdbId ? imdbId : id;
+  const encodedId = encodeURIComponent(providerId);
 
   if (provider === "facilitoplay") {
     return tipo === "tv"
@@ -43,7 +44,7 @@ function providerUrl(provider, tipo, id, temporada = 1, episodio = 1) {
     : `${PLAYLATINSRC}/custom/movie/${encodedId}?color=${color}&${options}`;
 }
 
-function crearReproductor(contenedor, tipo, id, temporada, episodio, titulo) {
+function crearReproductor(contenedor, tipo, id, temporada, episodio, titulo, imdbId = null) {
   const oldPlayer = contenedor.querySelector(".player-section");
   if (oldPlayer) oldPlayer.remove();
 
@@ -90,7 +91,7 @@ function crearReproductor(contenedor, tipo, id, temporada, episodio, titulo) {
   // Asignar la URL después de insertar el iframe en el DOM mejora la carga en WebView.
   function cargarProveedor() {
     iframe.src = providerUrl(
-      providerSelect.value, tipo, id, temporada, episodio
+      providerSelect.value, tipo, id, temporada, episodio, imdbId
     );
   }
 
@@ -224,7 +225,8 @@ async function showDetails(id, type) {
           id,
           1,
           1,
-          item.title
+          item.title,
+          item.imdb_id
         );
       };
 
@@ -320,7 +322,8 @@ function crearControlesSerie(contenedor, item) {
       item.id,
       seasonSelect.value,
       episodeSelect.value,
-      `${item.title} - T${seasonSelect.value} E${episodeSelect.value}`
+      `${item.title} - T${seasonSelect.value} E${episodeSelect.value}`,
+      item.imdb_id
     );
   };
 
