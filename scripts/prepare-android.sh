@@ -12,22 +12,22 @@ import re
 root_build = Path("android/build.gradle")
 text = root_build.read_text()
 if "maven.mozilla.org/maven2" not in text:
-    match = re.search(r"allprojects\\s*\\{\\s*repositories\\s*\\{", text)
+    match = re.search(r"allprojects\s*\{\s*repositories\s*\{", text)
     repository = 'maven { url "https://maven.mozilla.org/maven2/" }'
     if match:
-        text = text[:match.end()] + "\\n        " + repository + text[match.end():]
+        text = text[:match.end()] + "\n        " + repository + text[match.end():]
     else:
         app_gradle = Path("android/app/build.gradle")
         app_text = app_gradle.read_text()
         if "dependencyResolutionManagement" in Path("android/settings.gradle").read_text():
             settings = Path("android/settings.gradle")
             settings_text = settings.read_text()
-            match = re.search(r"repositories\\s*\\{", settings_text)
+            match = re.search(r"repositories\s*\{", settings_text)
             if not match:
                 raise SystemExit("No se encontró bloque repositories en settings.gradle")
-            settings.write_text(settings_text[:match.end()] + "\\n        " + repository + settings_text[match.end():])
+            settings.write_text(settings_text[:match.end()] + "\n        " + repository + settings_text[match.end():])
         else:
-            app_text = "repositories { " + repository + " }\\n" + app_text
+            app_text = "repositories { " + repository + " }\n" + app_text
             app_gradle.write_text(app_text)
     root_build.write_text(text)
 
