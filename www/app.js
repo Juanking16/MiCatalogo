@@ -1,7 +1,5 @@
 
 const API = window.APP_CONFIG.API_BASE_URL.replace(/\/$/, "");
-const FACILITOPLAY = "https://facilitoplay.com";
-
 const results = document.getElementById("results");
 const message = document.getElementById("message");
 const details = document.getElementById("details");
@@ -13,15 +11,9 @@ function crearElemento(tag, className, text) {
   return element;
 }
 
-function facilitoplayUrl(tipo, id, temporada = 1, episodio = 1) {
-  return tipo === "tv"
-    ? `${FACILITOPLAY}/e/serie/${id}/${temporada}/${episodio}`
-    : `${FACILITOPLAY}/e/pelicula/${id}`;
-}
-
 function crearReproductor(contenedor, tipo, id, temporada, episodio, titulo, imdbId) {
   const oldPlayer = contenedor.querySelector(".player-section");
-  if (oldPlayer) { oldPlayer._facilitoCleanup?.(); oldPlayer.remove(); }
+  if (oldPlayer) oldPlayer.remove();
   const player = crearElemento("div", "player-section");
   const heading = crearElemento("h3", "", "▶ " + titulo);
   const status = crearElemento("p", "player-status", "Selecciona un proveedor.");
