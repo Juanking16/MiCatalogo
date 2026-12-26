@@ -25,22 +25,22 @@ app_gradle = Path("android/app/build.gradle")
 text = app_gradle.read_text()
 dependency = 'implementation "org.mozilla.geckoview:geckoview:162.0.20261218144139"'
 if dependency not in text:
-    match = re.search(r"dependencies\\s*\\{", text)
+    match = re.search(r"dependencies\s*\{", text)
     if not match:
         raise SystemExit("No se encontró dependencies {} en android/app/build.gradle")
-    text = text[:match.end()] + "\\n    " + dependency + text[match.end():]
+    text = text[:match.end()] + "\n    " + dependency + text[match.end():]
 
 compile_block = """compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }"""
-if re.search(r"compileOptions\\s*\\{.*?\\}", text, re.S):
-    text = re.sub(r"compileOptions\\s*\\{.*?\\}", compile_block, text, count=1, flags=re.S)
+if re.search(r"compileOptions\s*\{.*?\}", text, re.S):
+    text = re.sub(r"compileOptions\s*\{.*?\}", compile_block, text, count=1, flags=re.S)
 else:
-    match = re.search(r"android\\s*\\{", text)
+    match = re.search(r"android\s*\{", text)
     if not match:
         raise SystemExit("No se encontró android {} en android/app/build.gradle")
-    text = text[:match.end()] + "\\n    " + compile_block + text[match.end():]
+    text = text[:match.end()] + "\n    " + compile_block + text[match.end():]
 app_gradle.write_text(text)
 
 manifest = Path("android/app/src/main/AndroidManifest.xml")
@@ -52,9 +52,9 @@ activity = '''        <activity
             android:hardwareAccelerated="true"
             android:screenOrientation="sensorLandscape" />'''
 if ".GeckoPlayerActivity" not in text:
-    text = text.replace("</application>", activity + "\\n    </application>")
+    text = text.replace("</application>", activity + "\n    </application>")
 if 'android.permission.INTERNET' not in text:
-    text = text.replace("<application", '<uses-permission android:name="android.permission.INTERNET" />\\n    <application', 1)
+    text = text.replace("<application", '<uses-permission android:name="android.permission.INTERNET" />\n    <application', 1)
 manifest.write_text(text)
 PY
 
