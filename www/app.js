@@ -1,5 +1,8 @@
 
 const API = window.APP_CONFIG.API_BASE_URL.replace(/\/$/, "");
+const GeckoPlayer = window.Capacitor?.registerPlugin
+  ? window.Capacitor.registerPlugin("GeckoPlayer")
+  : window.Capacitor?.Plugins?.GeckoPlayer;
 const results = document.getElementById("results");
 const message = document.getElementById("message");
 const details = document.getElementById("details");
@@ -67,8 +70,9 @@ function crearReproductor(contenedor, tipo, id, temporada, episodio, titulo, imd
   openGecko.onclick = async () => {
     let url;
     try { url = currentUrl(); } catch (error) { status.textContent = error.message; return; }
-    const plugin = window.Capacitor?.Plugins?.GeckoPlayer;
-    if (!plugin || typeof plugin.open !== "function") {
+    const plugin = GeckoPlayer || window.Capacitor?.Plugins?.GeckoPlayer;
+    const available = window.Capacitor?.isPluginAvailable?.("GeckoPlayer");
+    if (!plugin || typeof plugin.open !== "function" || available === false) {
       status.textContent = "GeckoView no está instalado en este APK. Usa el reproductor integrado de abajo.";
       frameBox.scrollIntoView({ behavior: "smooth", block: "center" }); return;
     }
