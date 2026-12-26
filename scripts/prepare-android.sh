@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_PACKAGE="com.juanking16.micatalogo"
 JAVA_DIR="android/app/src/main/java/com/juanking16/micatalogo"
 mkdir -p "$JAVA_DIR"
 
@@ -9,72 +8,86 @@ python3 - <<'PY'
 from pathlib import Path
 import re
 
+# Add Mozilla's Maven repository to the generated Android project.
+repository = 'maven { url "https://maven.mozilla.org/maven2/" }'
 root_build = Path("android/build.gradle")
-text = root_build.read_text()
-if "maven.mozilla.org/maven2" not in text:
-    match = re.search(r"allprojects\s*\{\s*repositories\s*\{", text)
-    repository = 'maven { url "https://maven.mozilla.org/maven2/" }'
+root_text = root_build.read_text()
+
+if "maven.mozilla.org/maven2" not in root_text:
+    match = re.search(r"allprojects\s*\{\s*repositories\s*\{", root_text)
     if match:
-        text = text[:match.end()] + "\n        " + repository + text[match.end():]
+        root_text = root_text[:match.end()] + "\n        " + repository + root_text[match.end():]
+        root_build.write_text(root_text)
     else:
-        variables = Path("android/variables.gradle")
+        settings = Path("android/settings.gradle")
+        settings_text = settings.read_text()
+        if "dependencyResolutionManagement" in settings_text:
+            match = re.search(r"repositories\s*\{", settings_text)
+            if not match:
+                raise SystemExit("No se encontró repositories en settings.gradle")
+            settings_text = settings_text[:match.end()] + "\n        " + repository + settings_text[match.end():]
+            settings.write_text(settings_text)
+        else:
+            app_gradle = Path("android/app/build.gradle")
+            app_text = app_gradle.read_text()
+            app_text = "repositories { " + repository + " }\n" + app_text
+            app_gradle.write_text(app_text)
+
+# GeckoView 153 requires Android API 26; both test devices meet this.
+variables = Path("android/variables.gradle")
 variables_text = variables.read_text()
 variables_text, changed = re.subn(r"(minSdkVersion\s*=\s*)24\b", r"\g<1>26", variables_text, count=1)
 if changed == 0:
     variables_text, changed = re.subn(r"(minSdkVersion\s+)24\b", r"\g<1>26", variables_text, count=1)
-if changed == 0:
-    raise SystemExit("No se pudo elevar minSdkVersion a 26 para GeckoView")
+if changed == 0 and not re.search(r"minSdkVersion\s*=?\s*26\b", variables_text):
+    raise SystemExit("No se pudo establecer minSdkVersion 26")
 variables.write_text(variables_text)
 
+# Add GeckoView and a patched Guava version.
 app_gradle = Path("android/app/build.gradle")
-        app_text = app_gradle.read_text()
-        if "dependencyResolutionManagement" in Path("android/settings.gradle").read_text():
-            settings = Path("android/settings.gradle")
-            settings_text = settings.read_text()
-            match = re.search(r"repositories\s*\{", settings_text)
-            if not match:
-                raise SystemExit("No se encontró bloque repositories en settings.gradle")
-            settings.write_text(settings_text[:match.end()] + "\n        " + repository + settings_text[match.end():])
-        else:
-            app_text = "repositories { " + repository + " }\n" + app_text
-            app_gradle.write_text(app_text)
-    root_build.write_text(text)
-
-app_gradle = Path("android/app/build.gradle")
-text = app_gradle.read_text()
-dependency = 'implementation "org.mozilla.geckoview:geckoview:153.0.20260810162159"'
-if dependency not in text:
-    match = re.search(r"dependencies\s*\{", text)
+app_text = app_gradle.read_text()
+dependencies = [
+    'implementation "org.mozilla.geckoview:geckoview:153.0.20260810162159"',
+    'implementation "com.google.guava:guava:33.7.2-android"'
+]
+missing = [dep for dep in dependencies if dep not in app_text]
+if missing:
+    match = re.search(r"dependencies\s*\{", app_text)
     if not match:
-        raise SystemExit("No se encontró dependencies {} en android/app/build.gradle")
-    text = text[:match.end()] + "\n    " + dependency + "\n    implementation \"com.google.guava:guava:33.7.2-android\"" + text[match.end():]
+        raise SystemExit("No se encontró dependencies {} en app/build.gradle")
+    app_text = app_text[:match.end()] + "\n    " + "\n    ".join(missing) + app_text[match.end():]
 
 compile_block = """compileOptions {
         sourceCompatibility JavaVersion.VERSION_21
         targetCompatibility JavaVersion.VERSION_21
     }"""
-if re.search(r"compileOptions\s*\{.*?\}", text, re.S):
-    text = re.sub(r"compileOptions\s*\{.*?\}", compile_block, text, count=1, flags=re.S)
+if re.search(r"compileOptions\s*\{.*?\}", app_text, re.S):
+    app_text = re.sub(r"compileOptions\s*\{.*?\}", compile_block, app_text, count=1, flags=re.S)
 else:
-    match = re.search(r"android\s*\{", text)
+    match = re.search(r"android\s*\{", app_text)
     if not match:
-        raise SystemExit("No se encontró android {} en android/app/build.gradle")
-    text = text[:match.end()] + "\n    " + compile_block + text[match.end():]
-app_gradle.write_text(text)
+        raise SystemExit("No se encontró android {} en app/build.gradle")
+    app_text = app_text[:match.end()] + "\n    " + compile_block + app_text[match.end():]
+app_gradle.write_text(app_text)
 
+# Register the native GeckoView Activity.
 manifest = Path("android/app/src/main/AndroidManifest.xml")
-text = manifest.read_text()
+manifest_text = manifest.read_text()
 activity = '''        <activity
             android:name=".GeckoPlayerActivity"
             android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
             android:exported="false"
             android:hardwareAccelerated="true"
             android:screenOrientation="sensorLandscape" />'''
-if ".GeckoPlayerActivity" not in text:
-    text = text.replace("</application>", activity + "\n    </application>")
-if 'android.permission.INTERNET' not in text:
-    text = text.replace("<application", '<uses-permission android:name="android.permission.INTERNET" />\n    <application', 1)
-manifest.write_text(text)
+if ".GeckoPlayerActivity" not in manifest_text:
+    manifest_text = manifest_text.replace("</application>", activity + "\n    </application>")
+if "android.permission.INTERNET" not in manifest_text:
+    manifest_text = manifest_text.replace(
+        "<application",
+        '<uses-permission android:name="android.permission.INTERNET" />\n    <application',
+        1
+    )
+manifest.write_text(manifest_text)
 PY
 
 cat > "$JAVA_DIR/GeckoPlayerPlugin.java" <<'JAVA'
@@ -99,10 +112,11 @@ public class GeckoPlayerPlugin extends Plugin {
             return;
         }
 
+        final String pageTitle = title;
         getActivity().runOnUiThread(() -> {
             Intent intent = new Intent(getContext(), GeckoPlayerActivity.class);
             intent.putExtra("url", url);
-            intent.putExtra("title", title);
+            intent.putExtra("title", pageTitle);
             getActivity().startActivity(intent);
             call.resolve();
         });
@@ -116,7 +130,6 @@ package com.juanking16.micatalogo;
 import android.app.Activity;
 import android.os.Bundle;
 import android.view.Gravity;
-import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -159,9 +172,7 @@ public class GeckoPlayerActivity extends Activity {
         heading.setTextSize(16);
         heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         heading.setMaxLines(1);
-        LinearLayout.LayoutParams headingParams =
-            new LinearLayout.LayoutParams(0, 48, 1);
-        toolbar.addView(heading, headingParams);
+        toolbar.addView(heading, new LinearLayout.LayoutParams(0, 48, 1));
 
         Button close = new Button(this);
         close.setText("Cerrar");
@@ -190,7 +201,6 @@ public class GeckoPlayerActivity extends Activity {
         session.open(runtime);
         geckoView.setSession(session);
         session.loadUri(url);
-
         geckoView.requestFocus();
     }
 
