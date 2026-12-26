@@ -31,8 +31,8 @@ if dependency not in text:
     text = text[:match.end()] + "\n    " + dependency + text[match.end():]
 
 compile_block = """compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
     }"""
 if re.search(r"compileOptions\s*\{.*?\}", text, re.S):
     text = re.sub(r"compileOptions\s*\{.*?\}", compile_block, text, count=1, flags=re.S)
