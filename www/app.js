@@ -13,109 +13,33 @@ function crearElemento(tag, className, text) {
   return element;
 }
 
-const PROVIDERS = {
-  facilitoplay: "FacilitoPlay (respaldo)",
-  playlatinsrc: "PlayLatinSRC",
-  unlimplay: "UnLimPlay"
-};
-
-function providerUrl(provider, tipo, id, temporada = 1, episodio = 1, imdbId = null) {
-  const providerId = provider === "unlimplay" && imdbId ? imdbId : id;
-  const encodedId = encodeURIComponent(providerId);
-
-  if (provider === "facilitoplay") {
-    return tipo === "tv"
-      ? `https://facilitoplay.com/e/serie/${encodedId}/${temporada}/${episodio}`
-      : `https://facilitoplay.com/e/pelicula/${encodedId}`;
-  }
-
-  if (provider === "unlimplay") {
-    return tipo === "tv"
-      ? `https://unlimplay.com/f/embed/tv/${encodedId}/${temporada}/${episodio}`
-      : `https://unlimplay.com/f/embed/movie/${encodedId}`;
-  }
-
-  const color = "%239147ff";
-  const options = "autoplay=1&lang=latino";
-
-  // PlayLatinSRC acepta IDs numéricos de TMDB y los convierte a IMDb.
-  return tipo === "tv"
-    ? `${PLAYLATINSRC}/custom/serial/${encodedId}/${temporada}/${episodio}?color=${color}&${options}`
-    : `${PLAYLATINSRC}/custom/movie/${encodedId}?color=${color}&${options}`;
-}
-
-function crearReproductor(contenedor, tipo, id, temporada, episodio, titulo, imdbId = null) {
+function crearReproductor(contenedor, tipo, id, temporada, episodio, titulo) {
   const oldPlayer = contenedor.querySelector(".player-section");
   if (oldPlayer) oldPlayer.remove();
 
   const player = crearElemento("div", "player-section");
   const heading = crearElemento("h3", "", "▶ " + titulo);
-
-  const providerControls = crearElemento("div", "provider-controls");
-  const providerLabel = crearElemento("label", "", "Reproductor");
-  const providerSelect = document.createElement("select");
-  providerSelect.setAttribute("aria-label", "Seleccionar reproductor");
-
-  Object.entries(PROVIDERS).forEach(([value, label]) => {
-    const option = document.createElement("option");
-    option.value = value;
-    option.textContent = label;
-    providerSelect.appendChild(option);
-  });
-
-  // PlayLatinSRC queda como opción inicial; FacilitoPlay se conserva como respaldo.
-  providerSelect.value = "playlatinsrc";
-
   const frameBox = crearElemento("div", "player-frame");
   const iframe = document.createElement("iframe");
 
   iframe.title = titulo;
   iframe.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
   iframe.allowFullscreen = true;
-  // En WebView, lazy puede dejar el iframe sin iniciar al abrir el reproductor.
   iframe.loading = "eager";
+  iframe.src = tipo === "tv"
+    ? `${PLAYLATINSRC}/custom/serial/${encodeURIComponent(id)}/${temporada}/${episodio}?color=%239147ff&autoplay=1&lang=latino`
+    : `${PLAYLATINSRC}/custom/movie/${encodeURIComponent(id)}?color=%239147ff&autoplay=1&lang=latino`;
 
-  providerControls.append(providerLabel, providerSelect);
   frameBox.appendChild(iframe);
 
   const close = crearElemento("button", "player-close", "✕ Cerrar reproductor");
-
   close.onclick = () => {
     iframe.src = "about:blank";
     player.remove();
   };
 
-  player.append(heading, providerControls, frameBox, close);
+  player.append(heading, frameBox, close);
   contenedor.appendChild(player);
-
-  // UnLimPlay se reproduce en navegador externo porque su iframe queda negro en WebView.
-  const externalControls = crearElemento("div", "player-diagnostic");
-  externalControls.style.cssText = "padding:8px;";
-  const externalMessage = crearElemento("p", "", "UnLimPlay se abrirá en el navegador para reproducir el contenido.");
-  const openExternal = crearElemento("button", "play-button", "▶ Abrir UnLimPlay");
-  let externalUrl = "";
-  openExternal.onclick = () => {
-    if (externalUrl) window.open(externalUrl, "_system");
-  };
-  externalControls.append(externalMessage, openExternal);
-  player.insertBefore(externalControls, close);
-
-  // Los demás proveedores siguen reproduciéndose dentro de MiCatalogo.
-  function cargarProveedor() {
-    const isExternal = providerSelect.value === "unlimplay";
-    const url = providerUrl(
-      providerSelect.value, tipo, id, temporada, episodio, imdbId
-    );
-
-    externalUrl = isExternal ? url : "";
-    frameBox.style.display = isExternal ? "none" : "block";
-    externalControls.style.display = isExternal ? "block" : "none";
-    iframe.src = isExternal ? "about:blank" : url;
-  }
-
-  providerSelect.addEventListener("change", cargarProveedor);
-  cargarProveedor();
-
   player.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
