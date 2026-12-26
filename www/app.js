@@ -19,127 +19,84 @@ function facilitoplayUrl(tipo, id, temporada = 1, episodio = 1) {
     : `${FACILITOPLAY}/e/pelicula/${id}`;
 }
 
-function crearReproductor(contenedor, tipo, id, temporada, episodio, titulo) {
+function crearReproductor(contenedor, tipo, id, temporada, episodio, titulo, imdbId) {
   const oldPlayer = contenedor.querySelector(".player-section");
-  if (oldPlayer) {
-    oldPlayer._facilitoCleanup?.();
-    oldPlayer.remove();
-  }
-
+  if (oldPlayer) { oldPlayer._facilitoCleanup?.(); oldPlayer.remove(); }
   const player = crearElemento("div", "player-section");
   const heading = crearElemento("h3", "", "▶ " + titulo);
-
-  const status = crearElemento(
-    "p",
-    "player-status",
-    "Conectando con FacilitoPlay..."
-  );
+  const status = crearElemento("p", "player-status", "Selecciona un proveedor.");
   status.setAttribute("role", "status");
   status.setAttribute("aria-live", "polite");
-
+  const item = { id, title: titulo, imdb_id: imdbId || null };
+  const controls = crearElemento("div", "provider-controls");
+  const providerLabel = crearElemento("label", "", "Proveedor");
+  const providerSelect = document.createElement("select");
+  providerSelect.setAttribute("aria-label", "Seleccionar proveedor");
+  const providers = window.MiCatalogoProviders?.list || [];
+  providers.forEach(provider => {
+    const option = document.createElement("option");
+    option.value = provider.value;
+    option.textContent = provider.label;
+    if (provider.value === "playlatinsrc" && !item.imdb_id) option.disabled = true;
+    providerSelect.appendChild(option);
+  });
+  const languageLabel = crearElemento("label", "", "Idioma");
+  const languageSelect = document.createElement("select");
+  languageSelect.setAttribute("aria-label", "Idioma del reproductor");
+  [["latino","Español latino"],["castellano","Castellano"],["subtitulado","Subtitulado"]].forEach(([value,label]) => {
+    const option = document.createElement("option");
+    option.value = value; option.textContent = label; languageSelect.appendChild(option);
+  });
   const frameBox = crearElemento("div", "player-frame");
   const iframe = document.createElement("iframe");
-
-  iframe.src = facilitoplayUrl(tipo, id, temporada, episodio);
   iframe.title = titulo;
   iframe.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
   iframe.setAttribute("playsinline", "");
-  iframe.setAttribute("webkit-playsinline", "");
   iframe.allowFullscreen = true;
   iframe.loading = "eager";
-
-  // El evento load solo confirma la navegación del iframe, no que el vídeo reproduzca.
-  iframe.addEventListener("load", () => {
-    status.textContent = "Reproductor cargado; esperando respuesta del servidor...";
-  });
-
-  // Aceptar únicamente mensajes del iframe de FacilitoPlay y de su origen exacto.
-  function recibirEventoFacilitoPlay(event) {
-    if (event.source !== iframe.contentWindow) return;
-    if (event.origin !== new URL(iframe.src).origin) return;
-
-    const data = event.data;
-    if (!data || typeof data !== "object" || data.source !== "facilitoplay") return;
-
-    const tiempo = segundos => {
-      if (!Number.isFinite(Number(segundos))) return null;
-      const total = Math.max(0, Math.floor(Number(segundos)));
-      return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
-    };
-
-    switch (data.event) {
-      case "ready":
-        status.textContent = "FacilitoPlay encontró servidores; cargando vídeo...";
-        break;
-      case "play":
-        status.textContent = "Reproduciendo vídeo.";
-        break;
-      case "pause":
-        status.textContent = "Vídeo pausado.";
-        break;
-      case "time": {
-        const actual = tiempo(data.currentTime);
-        const duracion = tiempo(data.duration);
-        status.textContent = actual && duracion
-          ? `Reproduciendo · ${actual} / ${duracion}`
-          : "Reproduciendo vídeo.";
-        break;
-      }
-      case "ended":
-        status.textContent = "Vídeo finalizado.";
-        break;
-      case "unavailable":
-        status.textContent = data.reason === "retirado"
-          ? "Contenido retirado."
-          : "Este título no tiene servidores disponibles.";
-        break;
-      case "error":
-        status.textContent = data.reason === "sin-servidores-que-funcionen"
-          ? "Ningún servidor funcionó en el idioma seleccionado."
-          : "FacilitoPlay informó un error de reproducción.";
-        break;
-    }
+  function currentUrl() {
+    return window.MiCatalogoProviders.buildUrl(providerSelect.value, item, tipo, temporada, episodio, languageSelect.value);
   }
-
-  window.addEventListener("message", recibirEventoFacilitoPlay);
-  player._facilitoCleanup = () => {
-    window.removeEventListener("message", recibirEventoFacilitoPlay);
-  };
-
-  frameBox.appendChild(iframe);
-
-  const geckoButton = crearElemento("button", "play-button", "Abrir con motor alternativo (GeckoView)");
-  geckoButton.type = "button";
-  geckoButton.onclick = async () => {
-    const gecko = window.Capacitor?.Plugins?.GeckoPlayer;
-    if (!gecko || typeof gecko.open !== "function") {
-      status.textContent = "GeckoView solo está disponible en el APK Android actualizado."; return;
-    }
-    geckoButton.disabled = true;
-    status.textContent = "Abriendo motor GeckoView...";
+  function cargarProveedor() {
     try {
-      await gecko.open({ url: iframe.src, title: titulo });
-      status.textContent = "Reproductor abierto en GeckoView."; 
-    } catch (error) {
-      status.textContent = "No se pudo abrir GeckoView: " + (error?.message || "error nativo");
-      geckoButton.disabled = false;
+      iframe.src = currentUrl();
+      const showLanguage = providerSelect.value === "playlatinsrc";
+      languageLabel.hidden = !showLanguage; languageSelect.hidden = !showLanguage;
+      status.textContent = showLanguage
+        ? "PlayLatinSRC: elige idioma y servidor en el reproductor."
+        : "La página del proveedor permite elegir título, idioma y servidor.";
+    } catch (error) { iframe.src = "about:blank"; status.textContent = error.message || "No se pudo preparar el proveedor."; }
+  }
+  providerSelect.addEventListener("change", cargarProveedor);
+  languageSelect.addEventListener("change", cargarProveedor);
+  const openGecko = crearElemento("button", "play-button", "▶ Reproducir con GeckoView");
+  openGecko.type = "button";
+  openGecko.onclick = async () => {
+    let url;
+    try { url = currentUrl(); } catch (error) { status.textContent = error.message; return; }
+    const plugin = window.Capacitor?.Plugins?.GeckoPlayer;
+    if (!plugin || typeof plugin.open !== "function") {
+      status.textContent = "GeckoView no está instalado en este APK. Usa el reproductor integrado de abajo.";
+      frameBox.scrollIntoView({ behavior: "smooth", block: "center" }); return;
     }
+    openGecko.disabled = true; status.textContent = "Abriendo motor GeckoView...";
+    try { await plugin.open({ url, title: titulo }); status.textContent = "Reproductor abierto dentro de MiCatalogo."; }
+    catch (error) { status.textContent = "No se pudo abrir GeckoView: " + (error?.message || "error nativo"); }
+    finally { openGecko.disabled = false; }
   };
-
+  iframe.addEventListener("load", () => {
+    if (iframe.src !== "about:blank") status.textContent = "Página cargada; la reproducción depende del proveedor externo.";
+  });
   const close = crearElemento("button", "player-close", "✕ Cerrar reproductor");
-
-  close.onclick = () => {
-    player._facilitoCleanup();
-    iframe.src = "about:blank";
-    player.remove();
-  };
-
-  player.append(heading, status, frameBox, geckoButton, close);
+  close.type = "button"; close.onclick = () => { iframe.src = "about:blank"; player.remove(); };
+  controls.append(providerLabel, providerSelect, languageLabel, languageSelect);
+  frameBox.appendChild(iframe);
+  player.append(heading, status, controls, openGecko, frameBox, close);
   contenedor.appendChild(player);
-
+  if (providers.length) providerSelect.value = item.imdb_id ? "playlatinsrc" : "facilitoplay";
+  cargarProveedor();
   player.scrollIntoView({ behavior: "smooth", block: "start" });
 }
-
 function crearTarjeta(item) {
   const card = crearElemento("article", "movie");
 
@@ -264,7 +221,8 @@ async function showDetails(id, type) {
           id,
           1,
           1,
-          item.title
+          item.title,
+          item.imdb_id
         );
       };
 
@@ -360,7 +318,8 @@ function crearControlesSerie(contenedor, item) {
       item.id,
       seasonSelect.value,
       episodeSelect.value,
-      `${item.title} - T${seasonSelect.value} E${episodeSelect.value}`
+      item.title + " - T" + seasonSelect.value + " E" + episodeSelect.value,
+      item.imdb_id
     );
   };
 
