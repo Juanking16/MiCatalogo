@@ -8,7 +8,7 @@
     const id = encodeURIComponent(item.id);
     const imdb = item.imdb_id ? encodeURIComponent(item.imdb_id) : "";
     const title = String(item.title || "").trim();
-    const searchTitle = title.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
+    const searchTitle = title.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
     if (provider === "playlatinsrc") {
       if (!imdb) throw new Error("Este título no tiene identificador IMDb.");
@@ -21,7 +21,7 @@
     }
 
     if (provider === "cuevana3") {
-      return CUEVANA3 + "/search/" + encodeURIComponent(title);
+      return CUEVANA3 + "/search/" + encodeURIComponent(searchTitle);
     }
 
     if (provider === "facilitoplay") {
