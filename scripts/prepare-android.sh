@@ -9,17 +9,27 @@ python3 - <<'PY'
 from pathlib import Path
 import re
 
-settings = Path("android/settings.gradle")
-text = settings.read_text()
+root_build = Path("android/build.gradle")
+text = root_build.read_text()
 if "maven.mozilla.org/maven2" not in text:
-    if "mavenCentral()" not in text:
-        raise SystemExit("No se encontró mavenCentral() en android/settings.gradle")
-    text = text.replace(
-        "mavenCentral()",
-        'mavenCentral()\n        maven { url "https://maven.mozilla.org/maven2/" }',
-        1
-    )
-settings.write_text(text)
+    match = re.search(r"allprojects\\s*\\{\\s*repositories\\s*\\{", text)
+    repository = 'maven { url "https://maven.mozilla.org/maven2/" }'
+    if match:
+        text = text[:match.end()] + "\\n        " + repository + text[match.end():]
+    else:
+        app_gradle = Path("android/app/build.gradle")
+        app_text = app_gradle.read_text()
+        if "dependencyResolutionManagement" in Path("android/settings.gradle").read_text():
+            settings = Path("android/settings.gradle")
+            settings_text = settings.read_text()
+            match = re.search(r"repositories\\s*\\{", settings_text)
+            if not match:
+                raise SystemExit("No se encontró bloque repositories en settings.gradle")
+            settings.write_text(settings_text[:match.end()] + "\\n        " + repository + settings_text[match.end():])
+        else:
+            app_text = "repositories { " + repository + " }\\n" + app_text
+            app_gradle.write_text(app_text)
+    root_build.write_text(text)
 
 app_gradle = Path("android/app/build.gradle")
 text = app_gradle.read_text()
