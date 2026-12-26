@@ -1,6 +1,6 @@
 
 const API = window.APP_CONFIG.API_BASE_URL.replace(/\/$/, "");
-const FACILITOPLAY = "https://facilitoplay.com";
+const PLAYLATINSRC = "https://playlatinsrc.co";
 
 const results = document.getElementById("results");
 const message = document.getElementById("message");
@@ -13,10 +13,14 @@ function crearElemento(tag, className, text) {
   return element;
 }
 
-function facilitoplayUrl(tipo, id, temporada = 1, episodio = 1) {
+function playLatinSrcUrl(tipo, id, temporada = 1, episodio = 1) {
+  const color = "%239147ff";
+  const options = "autoplay=1&lang=latino";
+
+  // PlayLatinSRC acepta IDs numéricos de TMDB y los convierte a IMDb.
   return tipo === "tv"
-    ? `${FACILITOPLAY}/e/serie/${id}/${temporada}/${episodio}`
-    : `${FACILITOPLAY}/e/pelicula/${id}`;
+    ? `${PLAYLATINSRC}/custom/serial/${encodeURIComponent(id)}/${temporada}/${episodio}?color=${color}&${options}`
+    : `${PLAYLATINSRC}/custom/movie/${encodeURIComponent(id)}?color=${color}&${options}`;
 }
 
 function crearReproductor(contenedor, tipo, id, temporada, episodio, titulo) {
@@ -29,7 +33,7 @@ function crearReproductor(contenedor, tipo, id, temporada, episodio, titulo) {
   const frameBox = crearElemento("div", "player-frame");
   const iframe = document.createElement("iframe");
 
-  iframe.src = facilitoplayUrl(tipo, id, temporada, episodio);
+  iframe.src = playLatinSrcUrl(tipo, id, temporada, episodio);
   iframe.title = titulo;
   iframe.allow = "autoplay; fullscreen; picture-in-picture";
   iframe.allowFullscreen = true;
