@@ -31,36 +31,14 @@ if "maven.mozilla.org/maven2" not in text:
             app_gradle.write_text(app_text)
     root_build.write_text(text)
 
-# GeckoView 162 trae AndroidX Core 1.19.1: requiere AGP 9.1 y compileSdk 37.
-root_text = root_build.read_text()
-root_text = root_text.replace("8.13.0", "9.1.0")
-if "9.1.0" not in root_text:
-    raise SystemExit("No se pudo actualizar Android Gradle Plugin a 9.1.0")
-root_build.write_text(root_text)
-
-wrapper = Path("android/gradle/wrapper/gradle-wrapper.properties")
-wrapper_text = wrapper.read_text().replace("gradle-8.14.3-", "gradle-9.3.1-")
-if "gradle-9.3.1-" not in wrapper_text:
-    raise SystemExit("No se pudo actualizar Gradle Wrapper a 9.3.1")
-wrapper.write_text(wrapper_text)
-
-variables = Path("android/variables.gradle")
-variables_text = variables.read_text()
-variables_text, changed = re.subn(r"(compileSdkVersion\s*=\s*)36\b", r"\g<1>37", variables_text, count=1)
-if changed == 0:
-    variables_text, changed = re.subn(r"(compileSdkVersion\s+)36\b", r"\g<1>37", variables_text, count=1)
-if changed == 0:
-    raise SystemExit("No se pudo actualizar compileSdkVersion a 37")
-variables.write_text(variables_text)
-
 app_gradle = Path("android/app/build.gradle")
 text = app_gradle.read_text()
-dependency = 'implementation "org.mozilla.geckoview:geckoview:162.0.20261218144139"'
+dependency = 'implementation "org.mozilla.geckoview:geckoview:153.0.20260810162159"'
 if dependency not in text:
     match = re.search(r"dependencies\s*\{", text)
     if not match:
         raise SystemExit("No se encontró dependencies {} en android/app/build.gradle")
-    text = text[:match.end()] + "\n    " + dependency + text[match.end():]
+    text = text[:match.end()] + "\n    " + dependency + "\n    implementation \"com.google.guava:guava:33.7.2-android\"" + text[match.end():]
 
 compile_block = """compileOptions {
         sourceCompatibility JavaVersion.VERSION_21
