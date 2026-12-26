@@ -19,9 +19,9 @@ if "maven.mozilla.org/maven2" not in text:
     else:
         variables = Path("android/variables.gradle")
 variables_text = variables.read_text()
-variables_text, changed = re.subn(r"(minSdkVersion\\s*=\\s*)24\\b", r"\\g<1>26", variables_text, count=1)
+variables_text, changed = re.subn(r"(minSdkVersion\s*=\s*)24\b", r"\g<1>26", variables_text, count=1)
 if changed == 0:
-    variables_text, changed = re.subn(r"(minSdkVersion\\s+)24\\b", r"\\g<1>26", variables_text, count=1)
+    variables_text, changed = re.subn(r"(minSdkVersion\s+)24\b", r"\\g<1>26", variables_text, count=1)
 if changed == 0:
     raise SystemExit("No se pudo elevar minSdkVersion a 26 para GeckoView")
 variables.write_text(variables_text)
