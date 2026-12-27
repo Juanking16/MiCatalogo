@@ -13,34 +13,115 @@ function crearElemento(tag, className, text) {
   return element;
 }
 
-function crearReproductor(contenedor, tipo, id, temporada, episodio, titulo) {
-  const oldPlayer = contenedor.querySelector(".player-section");
-  if (oldPlayer) oldPlayer.remove();
+function crearReproductor(contenedor, tipo, id, temporada, episodio, titulo, imdbId, seasons = []) {
+  const previous = document.querySelector(".player-overlay");
+  if (previous) previous.remove();
 
-  const player = crearElemento("div", "player-section");
-  const heading = crearElemento("h3", "", "▶ " + titulo);
+  const player = crearElemento("section", "player-overlay");
+  player.setAttribute("role", "dialog");
+  player.setAttribute("aria-modal", "true");
+  player.setAttribute("aria-label", "Reproductor");
+
+  const topbar = crearElemento("div", "player-topbar");
+  const headingWrap = crearElemento("div", "player-heading");
+  const eyebrow = crearElemento("span", "player-eyebrow", tipo === "tv" ? "REPRODUCIENDO SERIE" : "REPRODUCIENDO PELÍCULA");
+  const heading = crearElemento("h2", "player-title", titulo);
+  headingWrap.append(eyebrow, heading);
+
+  const close = crearElemento("button", "player-close", "✕");
+  close.type = "button";
+  close.setAttribute("aria-label", "Cerrar reproductor");
+
   const frameBox = crearElemento("div", "player-frame");
   const iframe = document.createElement("iframe");
-
   iframe.title = titulo;
   iframe.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
   iframe.allowFullscreen = true;
   iframe.loading = "eager";
-  iframe.src = tipo === "tv"
-    ? `${PLAYLATINSRC}/custom/serial/${encodeURIComponent(id)}/${temporada}/${episodio}?color=%239147ff&autoplay=1&lang=latino`
-    : `${PLAYLATINSRC}/custom/movie/${encodeURIComponent(id)}?color=%239147ff&autoplay=1&lang=latino`;
+
+  function cargarContenido(season, episode) {
+    const label = tipo === "tv" ? `${tituloBase} · T${season} E${episode}` : tituloBase;
+    heading.textContent = label;
+    iframe.title = label;
+    iframe.src = tipo === "tv"
+      ? `${PLAYLATINSRC}/custom/serial/${encodeURIComponent(id)}/${season}/${episode}?color=%239147ff&autoplay=1&lang=latino`
+      : `${PLAYLATINSRC}/custom/movie/${encodeURIComponent(id)}?color=%239147ff&autoplay=1&lang=latino`;
+  }
+
+  const tituloBase = tipo === "tv" ? (titulo.split(" - T")[0] || titulo) : titulo;
+  let seasonSelect;
+  let episodeSelect;
+  let episodeBar;
+
+  if (tipo === "tv" && seasons.length) {
+    episodeBar = crearElemento("div", "player-episode-controls");
+    const seasonGroup = crearElemento("label", "player-select-group");
+    seasonGroup.appendChild(crearElemento("span", "", "Temporada"));
+    seasonSelect = document.createElement("select");
+    seasonSelect.setAttribute("aria-label", "Temporada");
+    seasons.forEach(season => {
+      const option = document.createElement("option");
+      option.value = season.number;
+      option.textContent = season.name || `Temporada ${season.number}`;
+      seasonSelect.appendChild(option);
+    });
+    seasonGroup.appendChild(seasonSelect);
+
+    const episodeGroup = crearElemento("label", "player-select-group");
+    episodeGroup.appendChild(crearElemento("span", "", "Episodio"));
+    episodeSelect = document.createElement("select");
+    episodeSelect.setAttribute("aria-label", "Episodio");
+    episodeGroup.appendChild(episodeSelect);
+
+    function fillEpisodes(selectedEpisode = 1) {
+      episodeSelect.innerHTML = "";
+      const selectedSeason = seasons.find(s => String(s.number) === seasonSelect.value);
+      const count = Number(selectedSeason?.episodes || 0);
+      const total = Math.max(1, count);
+      for (let n = 1; n <= total; n++) {
+        const option = document.createElement("option");
+        option.value = String(n);
+        option.textContent = `Episodio ${n}`;
+        episodeSelect.appendChild(option);
+      }
+      episodeSelect.value = String(Math.min(Number(selectedEpisode) || 1, total));
+    }
+
+    seasonSelect.value = String(temporada);
+    fillEpisodes(episodio);
+    seasonSelect.addEventListener("change", () => {
+      fillEpisodes(1);
+      cargarContenido(seasonSelect.value, episodeSelect.value);
+    });
+    episodeSelect.addEventListener("change", () => {
+      cargarContenido(seasonSelect.value, episodeSelect.value);
+    });
+    episodeBar.append(seasonGroup, episodeGroup);
+  }
 
   frameBox.appendChild(iframe);
+  const playerBody = crearElemento("div", "player-body");
+  if (episodeBar) playerBody.appendChild(episodeBar);
+  playerBody.appendChild(frameBox);
+  topbar.append(headingWrap, close);
+  player.append(topbar, playerBody);
 
-  const close = crearElemento("button", "player-close", "✕ Cerrar reproductor");
-  close.onclick = () => {
+  function cerrar() {
     iframe.src = "about:blank";
     player.remove();
-  };
+    document.body.classList.remove("player-open");
+    document.removeEventListener("keydown", onKeyDown);
+  }
+  function onKeyDown(event) {
+    if (event.key === "Escape") cerrar();
+  }
+  close.addEventListener("click", cerrar);
+  document.addEventListener("keydown", onKeyDown);
 
-  player.append(heading, frameBox, close);
-  contenedor.appendChild(player);
-  player.scrollIntoView({ behavior: "smooth", block: "start" });
+  document.body.appendChild(player);
+  document.body.classList.add("player-open");
+  cargarContenido(temporada, episodio);
+  close.focus();
 }
 
 function crearTarjeta(item) {
@@ -265,7 +346,8 @@ function crearControlesSerie(contenedor, item) {
       seasonSelect.value,
       episodeSelect.value,
       `${item.title} - T${seasonSelect.value} E${episodeSelect.value}`,
-      item.imdb_id
+      item.imdb_id,
+      seasons
     );
   };
 
