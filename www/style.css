@@ -681,3 +681,9 @@ footer small {
   color: white;
   font-size: 12px;
 }
+
+/* Ajustes del botón de cierre dentro de la barra del reproductor */
+.player-topbar .player-close {
+  margin: 0;
+  padding: 0;
+}
